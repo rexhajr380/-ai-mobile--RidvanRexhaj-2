@@ -1,0 +1,79 @@
+You are a senior React Native mobile engineer.
+
+Build a **mobile-only Budget Spender Manager app** using:
+- React Native with Expo
+- TypeScript
+- Supabase (Auth + PostgreSQL)
+- Designed to run in Expo Go (iOS + Android)
+- NOT a web app
+
+### Core Requirements
+1. Authentication
+- Supabase email/password authentication
+- Sign up, login, logout
+- Persist user session
+- Protect screens behind auth
+
+2. Budget Spender Features (CRUD)
+- Users can CREATE, READ, UPDATE, DELETE:
+  - Expenses
+  - Categories (Food, Transport, Entertainment, etc.)
+- Each expense includes:
+  - amount (number)
+  - category (string / relation)
+  - date
+  - optional note
+- Expenses are user-specific (Supabase Row Level Security)
+
+3. UI / UX (Native Feel)
+- Clean, modern mobile UI
+- Use React Native components (View, Text, FlatList, Pressable)
+- Floating action button for adding expenses
+- Bottom tab navigation:
+  - Dashboard
+  - Expenses
+  - Categories
+  - Settings
+- Smooth animations and touch-friendly interactions
+
+4. Dashboard
+- Monthly spending summary
+- Total spent this month
+- Simple spending breakdown by category
+- Optional lightweight chart (Expo-compatible)
+
+5. Supabase Setup
+- Include SQL schema for:
+  - users (via Supabase auth)
+  - expenses table
+  - categories table
+- Enable Row Level Security
+- Policies so users can only access their own data
+
+6. App Architecture
+- Clear folder structure:
+  - /screens
+  - /components
+  - /services (supabase client)
+  - /context (auth + data)
+- Reusable components
+- Proper error handling and loading states
+
+7. GitHub Ready
+- Clean code
+- README explaining:
+  - How to run with Expo Go
+  - How to connect Supabase
+- Environment variables for Supabase keys
+
+### Deliverables
+- Full Expo React Native app code
+- Supabase SQL schema
+- Auth flow implemented
+- Fully working CRUD for expenses
+- Native mobile UX
+
+Do NOT build a web app.
+Do NOT use Next.js.
+Do NOT use browser-only libraries.
+Only React Native + Expo.
