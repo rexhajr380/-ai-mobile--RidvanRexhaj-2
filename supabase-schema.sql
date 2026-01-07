@@ -4,6 +4,102 @@
 -- Enable UUID extension if not already enabled
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
+-- Profiles table (stores user profile data including avatar)
+CREATE TABLE IF NOT EXISTS profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  display_name VARCHAR(255),
+  avatar_path TEXT,
+  monthly_budget DECIMAL(10, 2) DEFAULT 2000,
+  currency VARCHAR(10) DEFAULT 'USD',
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Create index for profiles
+CREATE INDEX IF NOT EXISTS idx_profiles_id ON profiles(id);
+
+-- Enable RLS on profiles
+ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+
+-- Drop existing profiles policies if they exist
+DROP POLICY IF EXISTS "Users can view their own profile" ON profiles;
+DROP POLICY IF EXISTS "Users can insert their own profile" ON profiles;
+DROP POLICY IF EXISTS "Users can update their own profile" ON profiles;
+
+-- RLS Policies for profiles
+CREATE POLICY "Users can view their own profile"
+  ON profiles FOR SELECT
+  USING (auth.uid() = id);
+
+CREATE POLICY "Users can insert their own profile"
+  ON profiles FOR INSERT
+  WITH CHECK (auth.uid() = id);
+
+CREATE POLICY "Users can update their own profile"
+  ON profiles FOR UPDATE
+  USING (auth.uid() = id)
+  WITH CHECK (auth.uid() = id);
+
+-- Function to create profile on user signup
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO public.profiles (id, display_name)
+  VALUES (NEW.id, split_part(NEW.email, '@', 1))
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Trigger to create profile on signup
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- Storage bucket for profile images
+-- Run this in Supabase Dashboard -> Storage -> New bucket
+-- Name: profile-images, Public: true (allows public URL access to images)
+
+-- Storage policies (run in SQL Editor after creating bucket)
+-- Note: You may need to create the bucket first in the Supabase Dashboard
+
+-- Allow users to upload their own profile images
+-- INSERT policy for storage.objects
+-- CREATE POLICY "Users can upload their own profile images"
+-- ON storage.objects FOR INSERT
+-- WITH CHECK (
+--   bucket_id = 'profile-images' AND
+--   (storage.foldername(name))[1] = auth.uid()::text
+-- );
+
+-- Allow users to update their own profile images
+-- UPDATE policy for storage.objects
+-- CREATE POLICY "Users can update their own profile images"
+-- ON storage.objects FOR UPDATE
+-- USING (
+--   bucket_id = 'profile-images' AND
+--   (storage.foldername(name))[1] = auth.uid()::text
+-- );
+
+-- Allow users to delete their own profile images
+-- DELETE policy for storage.objects
+-- CREATE POLICY "Users can delete their own profile images"
+-- ON storage.objects FOR DELETE
+-- USING (
+--   bucket_id = 'profile-images' AND
+--   (storage.foldername(name))[1] = auth.uid()::text
+-- );
+
+-- Allow users to view their own profile images
+-- SELECT policy for storage.objects
+-- CREATE POLICY "Users can view their own profile images"
+-- ON storage.objects FOR SELECT
+-- USING (
+--   bucket_id = 'profile-images' AND
+--   (storage.foldername(name))[1] = auth.uid()::text
+-- );
+
 -- Categories table
 CREATE TABLE IF NOT EXISTS categories (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

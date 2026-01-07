@@ -1,8 +1,10 @@
 import React, { useState } from "react";
-import { View, StyleSheet, ScrollView, Alert, Pressable, Switch, TextInput } from "react-native";
+import { View, StyleSheet, ScrollView, Alert, Pressable, Switch, TextInput, ActivityIndicator, Platform } from "react-native";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
+import { Image } from "expo-image";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { ThemedText } from "@/components/ThemedText";
 import { GlassCard } from "@/components/GlassCard";
@@ -95,10 +97,52 @@ const currencies = [
 export default function SettingsScreen() {
   const { theme, isDark, toggleTheme } = useTheme();
   const { user, signOut } = useAuth();
-  const { settings, updateSettings, expenses } = useData();
+  const { settings, updateSettings, expenses, profile, profileLoading, uploadAvatar } = useData();
   const tabBarHeight = useBottomTabBarHeight();
   const [showBudgetInput, setShowBudgetInput] = useState(false);
   const [budgetValue, setBudgetValue] = useState(settings.monthlyBudget.toString());
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+
+  const handlePickImage = async () => {
+    try {
+      if (Platform.OS !== "web") {
+        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (status !== "granted") {
+          Alert.alert(
+            "Permission Required",
+            "Please allow access to your photo library to change your profile picture.",
+            [{ text: "OK" }]
+          );
+          return;
+        }
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.7,
+      });
+
+      if (!result.canceled && result.assets[0]) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        setUploadingAvatar(true);
+        
+        const { error } = await uploadAvatar(result.assets[0].uri);
+        
+        if (error) {
+          Alert.alert("Upload Failed", error.message);
+        } else {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        }
+        
+        setUploadingAvatar(false);
+      }
+    } catch (err: any) {
+      Alert.alert("Error", "Failed to pick image");
+      setUploadingAvatar(false);
+    }
+  };
 
   const handleLogout = () => {
     Alert.alert(
@@ -230,13 +274,38 @@ export default function SettingsScreen() {
     >
       <Animated.View entering={FadeInDown.duration(400).delay(0)}>
         <GlassCard gradient style={styles.profileCard}>
-          <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
-            <ThemedText type="h2" style={styles.avatarText}>
-              {getUserInitials()}
-            </ThemedText>
-          </View>
+          <Pressable 
+            onPress={handlePickImage}
+            style={({ pressed }) => [
+              styles.avatarContainer,
+              { opacity: pressed ? 0.8 : 1 },
+            ]}
+          >
+            {profile?.avatar_url ? (
+              <Image
+                source={{ uri: profile.avatar_url }}
+                style={[styles.avatar, styles.avatarImage]}
+                contentFit="cover"
+              />
+            ) : (
+              <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
+                <ThemedText type="h2" style={styles.avatarText}>
+                  {getUserInitials()}
+                </ThemedText>
+              </View>
+            )}
+            {uploadingAvatar || profileLoading ? (
+              <View style={styles.avatarOverlay}>
+                <ActivityIndicator color="#FFFFFF" />
+              </View>
+            ) : (
+              <View style={[styles.avatarEditBadge, { backgroundColor: theme.primary }]}>
+                <Feather name="camera" size={12} color="#FFFFFF" />
+              </View>
+            )}
+          </Pressable>
           <ThemedText type="h4" style={styles.userName}>
-            {user?.email?.split("@")[0] || "User"}
+            {profile?.display_name || user?.email?.split("@")[0] || "User"}
           </ThemedText>
           <ThemedText type="caption" style={{ color: theme.textSecondary }}>
             {user?.email || "Not signed in"}
@@ -410,13 +479,42 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xl,
     marginBottom: Spacing.lg,
   },
+  avatarContainer: {
+    position: "relative",
+    marginBottom: Spacing.md,
+  },
   avatar: {
     width: 72,
     height: 72,
     borderRadius: 36,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: Spacing.md,
+  },
+  avatarImage: {
+    overflow: "hidden",
+  },
+  avatarOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 36,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  avatarEditBadge: {
+    position: "absolute",
+    bottom: 0,
+    right: 0,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
   },
   avatarText: {
     color: "#FFFFFF",

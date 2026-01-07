@@ -1,4 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { Platform } from "react-native";
+import * as FileSystem from "expo-file-system";
+import { decode } from "base64-arraybuffer";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 
@@ -28,21 +31,35 @@ export interface UserSettings {
   theme: "light" | "dark" | "system";
 }
 
+export interface UserProfile {
+  id: string;
+  display_name: string | null;
+  avatar_path: string | null;
+  avatar_url: string | null;
+  monthly_budget: number;
+  currency: string;
+}
+
 interface DataContextType {
   expenses: Expense[];
   categories: Category[];
   loading: boolean;
   error: string | null;
   settings: UserSettings;
+  profile: UserProfile | null;
+  profileLoading: boolean;
   fetchExpenses: () => Promise<void>;
   fetchCategories: () => Promise<void>;
+  fetchProfile: () => Promise<void>;
   addExpense: (expense: Omit<Expense, "id" | "user_id" | "created_at">) => Promise<{ error: Error | null }>;
   updateExpense: (id: string, expense: Partial<Expense>) => Promise<{ error: Error | null }>;
   deleteExpense: (id: string) => Promise<{ error: Error | null }>;
   addCategory: (name: string) => Promise<{ error: Error | null }>;
   updateCategory: (id: string, name: string) => Promise<{ error: Error | null }>;
   deleteCategory: (id: string) => Promise<{ error: Error | null }>;
-  updateSettings: (settings: Partial<UserSettings>) => void;
+  updateSettings: (settings: Partial<UserSettings>) => Promise<void>;
+  updateProfile: (data: { display_name?: string }) => Promise<{ error: Error | null }>;
+  uploadAvatar: (uri: string) => Promise<{ error: Error | null; url?: string }>;
   getMonthlyTotal: (date?: Date) => number;
   getDailyTotals: (date?: Date) => { label: string; value: number }[];
   getCategoryBreakdown: (date?: Date) => { category: string; amount: number; percentage: number }[];
@@ -74,10 +91,158 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState<UserSettings>(defaultSettings);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
 
-  const updateSettings = useCallback((newSettings: Partial<UserSettings>) => {
+  const fetchProfile = useCallback(async () => {
+    if (!user) return;
+    
+    setProfileLoading(true);
+    try {
+      const { data, error: fetchError } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", user.id)
+        .maybeSingle();
+      
+      if (fetchError) {
+        console.error("Error fetching profile:", fetchError.message);
+        setProfileLoading(false);
+        return;
+      }
+      
+      if (data) {
+        let avatarUrl = null;
+        if (data.avatar_path) {
+          const { data: urlData } = supabase.storage
+            .from("profile-images")
+            .getPublicUrl(data.avatar_path);
+          avatarUrl = urlData?.publicUrl || null;
+        }
+        
+        setProfile({
+          id: data.id,
+          display_name: data.display_name,
+          avatar_path: data.avatar_path,
+          avatar_url: avatarUrl,
+          monthly_budget: parseFloat(data.monthly_budget) || 2000,
+          currency: data.currency || "USD",
+        });
+        
+        setSettings((prev) => ({
+          ...prev,
+          monthlyBudget: parseFloat(data.monthly_budget) || 2000,
+          currency: data.currency || "USD",
+        }));
+      } else {
+        setProfile({
+          id: user.id,
+          display_name: user.email?.split("@")[0] || "User",
+          avatar_path: null,
+          avatar_url: null,
+          monthly_budget: defaultSettings.monthlyBudget,
+          currency: defaultSettings.currency,
+        });
+      }
+    } catch (err: any) {
+      console.error("Error in fetchProfile:", err.message);
+    } finally {
+      setProfileLoading(false);
+    }
+  }, [user]);
+
+  const updateProfile = async (data: { display_name?: string }) => {
+    if (!user) return { error: new Error("Not authenticated") };
+    
+    try {
+      const { error: updateError } = await supabase
+        .from("profiles")
+        .update({
+          ...data,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", user.id);
+      
+      if (updateError) throw updateError;
+      await fetchProfile();
+      return { error: null };
+    } catch (err: any) {
+      return { error: new Error(err.message) };
+    }
+  };
+
+  const uploadAvatar = async (uri: string) => {
+    if (!user) return { error: new Error("Not authenticated") };
+    
+    try {
+      const fileName = `${user.id}/avatar-${Date.now()}.jpg`;
+      
+      let uploadData: ArrayBuffer | Blob;
+      
+      if (Platform.OS === "web") {
+        const response = await fetch(uri);
+        uploadData = await response.blob();
+      } else {
+        const base64 = await FileSystem.readAsStringAsync(uri, {
+          encoding: "base64",
+        });
+        uploadData = decode(base64);
+      }
+      
+      const { error: uploadError } = await supabase.storage
+        .from("profile-images")
+        .upload(fileName, uploadData, {
+          contentType: "image/jpeg",
+          upsert: true,
+        });
+      
+      if (uploadError) throw uploadError;
+      
+      const { error: updateError } = await supabase
+        .from("profiles")
+        .update({
+          avatar_path: fileName,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", user.id);
+      
+      if (updateError) throw updateError;
+      
+      await fetchProfile();
+      return { error: null };
+    } catch (err: any) {
+      return { error: new Error(err.message) };
+    }
+  };
+
+  const updateSettings = useCallback(async (newSettings: Partial<UserSettings>) => {
+    const previousSettings = { ...settings };
     setSettings((prev) => ({ ...prev, ...newSettings }));
-  }, []);
+    
+    if (user) {
+      const profileUpdate: Record<string, any> = {
+        id: user.id,
+        display_name: profile?.display_name || user.email?.split("@")[0] || "User",
+      };
+      if (newSettings.monthlyBudget !== undefined) {
+        profileUpdate.monthly_budget = newSettings.monthlyBudget;
+      }
+      if (newSettings.currency !== undefined) {
+        profileUpdate.currency = newSettings.currency;
+      }
+      
+      profileUpdate.updated_at = new Date().toISOString();
+      
+      const { error } = await supabase
+        .from("profiles")
+        .upsert(profileUpdate, { onConflict: "id" });
+      
+      if (error) {
+        console.error("Error updating settings:", error.message);
+        setSettings(previousSettings);
+      }
+    }
+  }, [user, profile, settings]);
 
   const fetchExpenses = useCallback(async () => {
     if (!user) return;
@@ -368,11 +533,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (user) {
       fetchExpenses();
       fetchCategories();
+      fetchProfile();
     } else {
       setExpenses([]);
       setCategories(localDefaultCategories);
+      setProfile(null);
     }
-  }, [user, fetchExpenses, fetchCategories]);
+  }, [user, fetchExpenses, fetchCategories, fetchProfile]);
 
   return (
     <DataContext.Provider
@@ -382,8 +549,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         loading,
         error,
         settings,
+        profile,
+        profileLoading,
         fetchExpenses,
         fetchCategories,
+        fetchProfile,
         addExpense,
         updateExpense,
         deleteExpense,
@@ -391,6 +561,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         updateCategory,
         deleteCategory,
         updateSettings,
+        updateProfile,
+        uploadAvatar,
         getMonthlyTotal,
         getDailyTotals,
         getCategoryBreakdown,

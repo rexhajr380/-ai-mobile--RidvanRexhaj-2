@@ -64,9 +64,10 @@ server/
 
 - **Authentication**: Email/password sign up and sign in
 - **Dashboard**: Monthly spending summary with category breakdown
-- **Expenses**: CRUD operations for expense entries
+- **Expenses**: Full CRUD operations for expense entries (create, read, update, delete)
 - **Categories**: Default and custom expense categories
-- **Settings**: Account management and logout
+- **Profile**: User profiles with avatar image upload (stored in Supabase Storage)
+- **Settings**: Account management, budget settings, currency preferences, and logout
 
 ## Environment Variables
 
@@ -82,6 +83,7 @@ Required environment variables:
 2. Run the SQL schema in `supabase-schema.sql` in your Supabase SQL Editor
 3. Add your Supabase URL and anon key to the environment variables
 4. Enable email authentication in Supabase Dashboard (optionally disable email confirmation for development)
+5. Create a Storage bucket named `profile-images` with Public access enabled for avatar images
 
 ## Running the App
 
