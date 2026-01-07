@@ -1,11 +1,23 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 import OpenAI from "openai";
+import { createClient } from "@supabase/supabase-js";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
+
+const supabaseAdmin = createClient(
+  process.env.EXPO_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  }
+);
 
 export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/spending-insights", async (req, res) => {
@@ -61,6 +73,83 @@ Format your response as a JSON object with this structure:
     } catch (error) {
       console.error("Error generating spending insights:", error);
       res.status(500).json({ error: "Failed to generate insights" });
+    }
+  });
+
+  app.post("/api/upload-avatar", async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const token = authHeader.split(" ")[1];
+      const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
+
+      if (authError || !user) {
+        return res.status(401).json({ error: "Invalid or expired token" });
+      }
+
+      const { imageData, fileName } = req.body;
+
+      if (!imageData || !fileName) {
+        return res.status(400).json({ error: "Missing required fields: imageData, fileName" });
+      }
+
+      const userId = user.id;
+      const buffer = Buffer.from(imageData, "base64");
+
+      const { data: existingFiles } = await supabaseAdmin.storage
+        .from("profile-images")
+        .list(userId);
+
+      if (existingFiles && existingFiles.length > 0) {
+        const filesToDelete = existingFiles.map((f) => `${userId}/${f.name}`);
+        await supabaseAdmin.storage.from("profile-images").remove(filesToDelete);
+      }
+
+      const filePath = `${userId}/${fileName}`;
+      const { error: uploadError } = await supabaseAdmin.storage
+        .from("profile-images")
+        .upload(filePath, buffer, {
+          contentType: "image/jpeg",
+          cacheControl: "3600",
+          upsert: true,
+        });
+
+      if (uploadError) {
+        console.error("Storage upload error:", uploadError);
+        return res.status(500).json({ error: uploadError.message });
+      }
+
+      const { data: urlData } = supabaseAdmin.storage
+        .from("profile-images")
+        .getPublicUrl(filePath);
+
+      const { error: profileError } = await supabaseAdmin
+        .from("profiles")
+        .upsert(
+          {
+            id: userId,
+            avatar_path: filePath,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "id" }
+        );
+
+      if (profileError) {
+        console.error("Profile update error:", profileError);
+        return res.status(500).json({ error: profileError.message });
+      }
+
+      res.json({ 
+        success: true, 
+        url: urlData?.publicUrl,
+        path: filePath
+      });
+    } catch (error: any) {
+      console.error("Avatar upload error:", error);
+      res.status(500).json({ error: error.message || "Failed to upload avatar" });
     }
   });
 

@@ -75,13 +75,14 @@ Required environment variables:
 
 - `EXPO_PUBLIC_SUPABASE_URL`: Your Supabase project URL
 - `EXPO_PUBLIC_SUPABASE_ANON_KEY`: Your Supabase anonymous key
+- `SUPABASE_SERVICE_ROLE_KEY`: Your Supabase service role key (for server-side operations like avatar uploads)
 - `EXPO_PUBLIC_DOMAIN`: The app domain (set automatically by Replit)
 
 ## Supabase Setup
 
 1. Create a new Supabase project at https://supabase.com
 2. Run the SQL schema in `supabase-schema.sql` in your Supabase SQL Editor
-3. Add your Supabase URL and anon key to the environment variables
+3. Add your Supabase URL, anon key, and service role key to the environment variables
 4. Enable email authentication in Supabase Dashboard (optionally disable email confirmation for development)
 5. Create a Storage bucket named `profile-images` with Public access enabled for avatar images
 

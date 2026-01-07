@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import { File } from "expo-file-system/next";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
+import { getApiUrl } from "@/lib/query-client";
 
 export interface Category {
   id: string;
@@ -174,67 +175,68 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (!user) return { error: new Error("Not authenticated") };
     
     try {
-      const fileName = `${user.id}/avatar-${Date.now()}.jpg`;
+      const fileName = `avatar-${Date.now()}.jpg`;
+      console.log("Uploading avatar from URI:", uri);
       console.log("Starting avatar upload for file:", fileName);
       
-      let uploadData: ArrayBuffer | Blob;
+      let base64Data: string;
       
       if (Platform.OS === "web") {
         console.log("Web platform: fetching blob from URI");
         const response = await fetch(uri);
-        uploadData = await response.blob();
+        const blob = await response.blob();
+        const arrayBuffer = await blob.arrayBuffer();
+        const bytes = new Uint8Array(arrayBuffer);
+        let binary = "";
+        bytes.forEach((byte) => {
+          binary += String.fromCharCode(byte);
+        });
+        base64Data = btoa(binary);
       } else {
         console.log("Native platform: reading file using new File API");
         const file = new File(uri);
         const bytes = await file.bytes();
         console.log("File bytes length:", bytes.length);
-        uploadData = bytes.buffer;
-      }
-      
-      console.log("Uploading to Supabase Storage...");
-      
-      const { data: existingFiles } = await supabase.storage
-        .from("profile-images")
-        .list(user.id);
-      
-      if (existingFiles && existingFiles.length > 0) {
-        const filesToDelete = existingFiles.map(f => `${user.id}/${f.name}`);
-        await supabase.storage.from("profile-images").remove(filesToDelete);
-      }
-      
-      const { error: uploadError } = await supabase.storage
-        .from("profile-images")
-        .upload(fileName, uploadData, {
-          contentType: "image/jpeg",
-          cacheControl: "3600",
+        let binary = "";
+        bytes.forEach((byte: number) => {
+          binary += String.fromCharCode(byte);
         });
-      
-      if (uploadError) {
-        console.error("Storage upload error:", uploadError);
-        if (uploadError.message?.includes("row-level security")) {
-          throw new Error("Storage permissions not configured. Please run the SQL schema in your Supabase SQL Editor to enable profile image uploads.");
-        }
-        throw uploadError;
+        base64Data = btoa(binary);
       }
       
-      console.log("Storage upload successful, updating profile...");
-      const { error: updateError } = await supabase
-        .from("profiles")
-        .upsert({
-          id: user.id,
-          avatar_path: fileName,
-          display_name: profile?.display_name || user.email?.split("@")[0] || "User",
-          updated_at: new Date().toISOString(),
-        }, { onConflict: "id" });
+      console.log("Uploading via server API...");
+      const apiUrl = getApiUrl();
+      const uploadUrl = new URL("/api/upload-avatar", apiUrl).toString();
       
-      if (updateError) {
-        console.error("Profile update error:", updateError);
-        throw updateError;
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      
+      if (!accessToken) {
+        throw new Error("No active session");
       }
       
-      console.log("Profile updated successfully");
+      const response = await fetch(uploadUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          imageData: base64Data,
+          fileName,
+        }),
+      });
+      
+      const result = await response.json();
+      
+      if (!response.ok) {
+        console.error("Server upload error:", result.error);
+        throw new Error(result.error || "Upload failed");
+      }
+      
+      console.log("Avatar upload successful:", result);
       await fetchProfile();
-      return { error: null };
+      return { error: null, url: result.url };
     } catch (err: any) {
       console.error("Avatar upload failed:", err);
       return { error: new Error(err.message) };
