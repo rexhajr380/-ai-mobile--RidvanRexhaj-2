@@ -207,3 +207,47 @@ CREATE POLICY "Users can update their own expenses"
 CREATE POLICY "Users can delete their own expenses"
   ON expenses FOR DELETE
   USING (auth.uid() = user_id);
+
+-- Recurring expenses table
+CREATE TABLE IF NOT EXISTS recurring_expenses (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  amount DECIMAL(10, 2) NOT NULL CHECK (amount > 0),
+  category VARCHAR(255) NOT NULL,
+  note TEXT,
+  frequency VARCHAR(20) NOT NULL CHECK (frequency IN ('daily', 'weekly', 'monthly', 'yearly')),
+  next_date DATE NOT NULL,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Create indexes for recurring expenses
+CREATE INDEX IF NOT EXISTS idx_recurring_expenses_user_id ON recurring_expenses(user_id);
+CREATE INDEX IF NOT EXISTS idx_recurring_expenses_next_date ON recurring_expenses(next_date);
+
+-- Enable RLS on recurring expenses
+ALTER TABLE recurring_expenses ENABLE ROW LEVEL SECURITY;
+
+-- Drop existing recurring expense policies if they exist
+DROP POLICY IF EXISTS "Users can view their own recurring expenses" ON recurring_expenses;
+DROP POLICY IF EXISTS "Users can insert their own recurring expenses" ON recurring_expenses;
+DROP POLICY IF EXISTS "Users can update their own recurring expenses" ON recurring_expenses;
+DROP POLICY IF EXISTS "Users can delete their own recurring expenses" ON recurring_expenses;
+
+-- RLS Policies for recurring expenses
+CREATE POLICY "Users can view their own recurring expenses"
+  ON recurring_expenses FOR SELECT
+  USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can insert their own recurring expenses"
+  ON recurring_expenses FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can update their own recurring expenses"
+  ON recurring_expenses FOR UPDATE
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can delete their own recurring expenses"
+  ON recurring_expenses FOR DELETE
+  USING (auth.uid() = user_id);
