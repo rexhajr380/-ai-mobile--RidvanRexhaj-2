@@ -1,9 +1,10 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { Platform } from "react-native";
 import { File } from "expo-file-system/next";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 import { getApiUrl } from "@/lib/query-client";
+import { notificationService } from "@/services/NotificationService";
 
 export interface Category {
   id: string;
@@ -23,6 +24,9 @@ export interface Expense {
   created_at: string;
   is_recurring?: boolean;
   recurring_interval?: "daily" | "weekly" | "monthly" | "yearly";
+  latitude?: number;
+  longitude?: number;
+  location_name?: string;
 }
 
 export interface UserSettings {
@@ -351,6 +355,37 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       
       if (insertError) throw insertError;
       await fetchExpenses();
+      
+      const newMonthlyTotal = getMonthlyTotal() + expense.amount;
+      const budget = settings.monthlyBudget;
+      const percentage = (newMonthlyTotal / budget) * 100;
+      
+      if (newMonthlyTotal > budget) {
+        notificationService.sendBudgetExceededNotification(
+          newMonthlyTotal,
+          budget,
+          settings.currency
+        );
+      } else if (percentage >= 80 && percentage < 100) {
+        const prevPercentage = ((newMonthlyTotal - expense.amount) / budget) * 100;
+        if (prevPercentage < 80) {
+          notificationService.sendBudgetWarningNotification(
+            newMonthlyTotal,
+            budget,
+            settings.currency,
+            percentage
+          );
+        }
+      }
+      
+      if (expense.amount >= budget * 0.1) {
+        notificationService.sendLargeExpenseNotification(
+          expense.amount,
+          expense.category,
+          settings.currency
+        );
+      }
+      
       return { error: null };
     } catch (err: any) {
       return { error: new Error(err.message) };
@@ -568,6 +603,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       fetchExpenses();
       fetchCategories();
       fetchProfile();
+      notificationService.initialize();
     } else {
       setExpenses([]);
       setCategories(localDefaultCategories);

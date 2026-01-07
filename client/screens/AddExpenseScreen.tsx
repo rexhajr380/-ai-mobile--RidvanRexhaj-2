@@ -10,6 +10,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { LocationPicker, LocationData } from "@/components/LocationPicker";
 import { useTheme } from "@/hooks/useTheme";
 import { useData } from "@/context/DataContext";
 import { Spacing, BorderRadius, CategoryColors, CategoryIcons } from "@/constants/theme";
@@ -43,6 +44,7 @@ export default function AddExpenseScreen() {
   const [note, setNote] = useState("");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [saving, setSaving] = useState(false);
+  const [location, setLocation] = useState<LocationData | null>(null);
 
   useEffect(() => {
     if (existingExpense) {
@@ -50,6 +52,13 @@ export default function AddExpenseScreen() {
       setSelectedCategory(existingExpense.category);
       setNote(existingExpense.note || "");
       setDate(existingExpense.date);
+      if (existingExpense.latitude && existingExpense.longitude) {
+        setLocation({
+          latitude: existingExpense.latitude,
+          longitude: existingExpense.longitude,
+          locationName: existingExpense.location_name,
+        });
+      }
     }
   }, [existingExpense]);
 
@@ -119,6 +128,9 @@ export default function AddExpenseScreen() {
         category: selectedCategory,
         note: note.trim() || undefined,
         date,
+        latitude: location?.latitude,
+        longitude: location?.longitude,
+        location_name: location?.locationName,
       };
 
       const { error } = isEditing
@@ -320,6 +332,19 @@ export default function AddExpenseScreen() {
             numberOfLines={2}
             style={styles.noteInput}
             containerStyle={{ marginBottom: 0 }}
+          />
+        </View>
+      </Animated.View>
+
+      <Animated.View entering={FadeInDown.duration(300).delay(175)}>
+        <View style={[styles.section, { backgroundColor: theme.cardBackground }]}>
+          <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+            LOCATION (OPTIONAL)
+          </ThemedText>
+          <LocationPicker
+            location={location}
+            onLocationChange={setLocation}
+            compact
           />
         </View>
       </Animated.View>
