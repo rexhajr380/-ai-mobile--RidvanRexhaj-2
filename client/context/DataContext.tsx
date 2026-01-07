@@ -346,18 +346,33 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (!user) return { error: new Error("Not authenticated") };
     
     try {
+      const currentMonthlyTotal = getMonthlyTotal();
+      const budget = settings.monthlyBudget;
+      
+      const insertData: Record<string, any> = {
+        amount: expense.amount,
+        category: expense.category,
+        note: expense.note,
+        date: expense.date,
+        user_id: user.id,
+      };
+      
+      if (typeof expense.latitude === "number" && typeof expense.longitude === "number") {
+        insertData.latitude = expense.latitude;
+        insertData.longitude = expense.longitude;
+        if (expense.location_name) {
+          insertData.location_name = expense.location_name;
+        }
+      }
+      
       const { error: insertError } = await supabase
         .from("expenses")
-        .insert({
-          ...expense,
-          user_id: user.id,
-        });
+        .insert(insertData);
       
       if (insertError) throw insertError;
       await fetchExpenses();
       
-      const newMonthlyTotal = getMonthlyTotal() + expense.amount;
-      const budget = settings.monthlyBudget;
+      const newMonthlyTotal = currentMonthlyTotal + expense.amount;
       const percentage = (newMonthlyTotal / budget) * 100;
       
       if (newMonthlyTotal > budget) {
@@ -367,7 +382,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           settings.currency
         );
       } else if (percentage >= 80 && percentage < 100) {
-        const prevPercentage = ((newMonthlyTotal - expense.amount) / budget) * 100;
+        const prevPercentage = (currentMonthlyTotal / budget) * 100;
         if (prevPercentage < 80) {
           notificationService.sendBudgetWarningNotification(
             newMonthlyTotal,

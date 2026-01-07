@@ -27,6 +27,7 @@ const defaultSettings: NotificationSettings = {
 class NotificationService {
   private settings: NotificationSettings = defaultSettings;
   private isInitialized = false;
+  private permissionGranted = false;
 
   async initialize(): Promise<string | null> {
     if (this.isInitialized) return this.settings.expoPushToken;
@@ -42,8 +43,12 @@ class NotificationService {
 
       if (finalStatus !== "granted") {
         console.log("Push notification permission not granted");
+        this.permissionGranted = false;
+        this.isInitialized = true;
         return null;
       }
+
+      this.permissionGranted = true;
 
       if (Platform.OS === "android") {
         await Notifications.setNotificationChannelAsync("budget-alerts", {
@@ -57,18 +62,33 @@ class NotificationService {
       const projectId = Constants.expoConfig?.extra?.eas?.projectId;
       
       if (projectId) {
-        const token = await Notifications.getExpoPushTokenAsync({
-          projectId,
-        });
-        this.settings.expoPushToken = token.data;
+        try {
+          const token = await Notifications.getExpoPushTokenAsync({
+            projectId,
+          });
+          this.settings.expoPushToken = token.data;
+        } catch (tokenError) {
+          console.log("Could not get push token (expected in Expo Go):", tokenError);
+        }
+      } else {
+        console.log("No EAS projectId found, push tokens not available (expected in Expo Go)");
       }
 
       this.isInitialized = true;
       return this.settings.expoPushToken;
     } catch (error) {
       console.error("Error initializing notifications:", error);
+      this.isInitialized = true;
       return null;
     }
+  }
+
+  isPermissionGranted(): boolean {
+    return this.permissionGranted;
+  }
+
+  hasInitialized(): boolean {
+    return this.isInitialized;
   }
 
   async sendBudgetExceededNotification(
@@ -76,7 +96,7 @@ class NotificationService {
     budget: number,
     currency: string
   ): Promise<void> {
-    if (!this.settings.budgetAlerts) return;
+    if (!this.settings.budgetAlerts || !this.permissionGranted) return;
 
     const percentageOver = ((currentSpent - budget) / budget * 100).toFixed(0);
     const currencySymbol = this.getCurrencySymbol(currency);
@@ -98,7 +118,7 @@ class NotificationService {
     currency: string,
     percentage: number
   ): Promise<void> {
-    if (!this.settings.budgetAlerts) return;
+    if (!this.settings.budgetAlerts || !this.permissionGranted) return;
 
     const currencySymbol = this.getCurrencySymbol(currency);
 
@@ -118,7 +138,7 @@ class NotificationService {
     category: string,
     currency: string
   ): Promise<void> {
-    if (!this.settings.spendingAlerts) return;
+    if (!this.settings.spendingAlerts || !this.permissionGranted) return;
 
     const currencySymbol = this.getCurrencySymbol(currency);
     const categoryTitle = category.charAt(0).toUpperCase() + category.slice(1);
@@ -139,7 +159,7 @@ class NotificationService {
     dailyAverage: number,
     currency: string
   ): Promise<void> {
-    if (!this.settings.spendingAlerts) return;
+    if (!this.settings.spendingAlerts || !this.permissionGranted) return;
 
     const currencySymbol = this.getCurrencySymbol(currency);
     const percentageOver = ((dailyTotal - dailyAverage) / dailyAverage * 100).toFixed(0);

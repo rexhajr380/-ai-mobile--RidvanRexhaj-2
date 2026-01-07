@@ -29,10 +29,13 @@ client/
 │   ├── FloatingActionButton.tsx
 │   ├── HeaderTitle.tsx
 │   ├── Input.tsx
+│   ├── LocationPicker.tsx   # Map-based location picker for expenses
 │   ├── SpendingBreakdownCard.tsx
 │   ├── ThemedText.tsx
 │   ├── ThemedView.tsx
 │   └── TotalSpentCard.tsx
+├── services/
+│   └── NotificationService.ts  # Push notification handling
 ├── constants/
 │   └── theme.ts            # Design tokens (colors, spacing, typography)
 ├── context/
@@ -65,6 +68,11 @@ server/
 - **Authentication**: Email/password sign up and sign in
 - **Dashboard**: Monthly spending summary with category breakdown
 - **Expenses**: Full CRUD operations for expense entries (create, read, update, delete)
+- **Location Tracking**: Pin expense locations on a map when adding expenses (saved to Supabase)
+- **Push Notifications**: Smart budget alerts including:
+  - Budget exceeded notification when monthly spending exceeds limit
+  - Budget warning at 80% of monthly budget
+  - Large expense alerts (expenses > 10% of budget)
 - **AI Insights**: AI-powered spending analysis and personalized budget advice (uses Replit AI Integrations)
 - **Profile**: User profiles with avatar image upload (stored in Supabase Storage)
 - **Settings**: Account management, budget settings, currency preferences, and logout
