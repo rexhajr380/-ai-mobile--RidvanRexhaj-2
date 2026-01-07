@@ -91,59 +91,59 @@ export const BorderRadius = {
   full: 9999,
 };
 
+const fontFamily = Platform.select({
+  ios: "Inter",
+  android: "Inter",
+  web: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+  default: "Inter",
+});
+
 export const Typography = {
   h1: {
     fontSize: 32,
     fontWeight: "700" as const,
+    fontFamily,
+    letterSpacing: -0.5,
   },
   h2: {
     fontSize: 24,
     fontWeight: "600" as const,
+    fontFamily,
+    letterSpacing: -0.3,
   },
   h3: {
     fontSize: 18,
     fontWeight: "600" as const,
+    fontFamily,
   },
   h4: {
     fontSize: 16,
     fontWeight: "600" as const,
+    fontFamily,
   },
   body: {
     fontSize: 16,
     fontWeight: "400" as const,
+    fontFamily,
   },
   small: {
     fontSize: 14,
     fontWeight: "400" as const,
+    fontFamily,
   },
   caption: {
     fontSize: 12,
     fontWeight: "400" as const,
+    fontFamily,
+    letterSpacing: 0.2,
   },
   link: {
     fontSize: 16,
-    fontWeight: "400" as const,
+    fontWeight: "500" as const,
+    fontFamily,
   },
 };
 
-export const Fonts = Platform.select({
-  ios: {
-    sans: "system-ui",
-    serif: "ui-serif",
-    rounded: "ui-rounded",
-    mono: "ui-monospace",
-  },
-  default: {
-    sans: "normal",
-    serif: "serif",
-    rounded: "normal",
-    mono: "monospace",
-  },
-  web: {
-    sans: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-    serif: "Georgia, 'Times New Roman', serif",
-    rounded:
-      "'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif",
-    mono: "SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
-  },
-});
+export const Fonts = {
+  primary: fontFamily,
+};

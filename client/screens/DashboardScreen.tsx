@@ -212,7 +212,7 @@ export default function DashboardScreen() {
             <View style={styles.sectionHeader}>
               <ThemedText type="h4">Recent</ThemedText>
               <Pressable 
-                onPress={() => navigation.navigate("MainTabs", { screen: "ExpensesTab" } as any)}
+                onPress={() => navigation.navigate("Main")}
                 hitSlop={8}
               >
                 <ThemedText type="small" style={{ color: theme.primary }}>

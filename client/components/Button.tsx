@@ -1,4 +1,4 @@
-import React, { ReactNode } from "react";
+import React, { ReactNode, useMemo } from "react";
 import { StyleSheet, Pressable, ViewStyle, StyleProp } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -23,10 +23,17 @@ const springConfig: WithSpringConfig = {
   mass: 0.3,
   stiffness: 150,
   overshootClamping: true,
-  energyThreshold: 0.001,
 };
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+const wrapperOnlyKeys = new Set([
+  "margin", "marginTop", "marginBottom", "marginLeft", "marginRight", "marginHorizontal", "marginVertical",
+  "alignSelf", "position", "top", "bottom", "left", "right",
+]);
+
+const sharedLayoutKeys = new Set([
+  "flex", "flexGrow", "flexShrink", "flexBasis",
+  "width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight",
+]);
 
 export function Button({
   onPress,
@@ -37,13 +44,32 @@ export function Button({
   const { theme } = useTheme();
   const scale = useSharedValue(1);
 
+  const { wrapperStyle, pressableStyle } = useMemo(() => {
+    const flatStyle = StyleSheet.flatten(style) || {};
+    const wrapper: ViewStyle = {};
+    const pressable: ViewStyle = {};
+    
+    Object.entries(flatStyle).forEach(([key, value]) => {
+      if (wrapperOnlyKeys.has(key)) {
+        (wrapper as any)[key] = value;
+      } else if (sharedLayoutKeys.has(key)) {
+        (wrapper as any)[key] = value;
+        (pressable as any)[key] = value;
+      } else {
+        (pressable as any)[key] = value;
+      }
+    });
+    
+    return { wrapperStyle: wrapper, pressableStyle: pressable };
+  }, [style]);
+
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
 
   const handlePressIn = () => {
     if (!disabled) {
-      scale.value = withSpring(0.98, springConfig);
+      scale.value = withSpring(0.97, springConfig);
     }
   };
 
@@ -54,32 +80,33 @@ export function Button({
   };
 
   return (
-    <AnimatedPressable
-      onPress={disabled ? undefined : onPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      disabled={disabled}
-      style={[
-        styles.button,
-        {
-          backgroundColor: theme.primary,
-          opacity: disabled ? 0.5 : 1,
-        },
-        style,
-        animatedStyle,
-      ]}
-    >
-      {typeof children === "string" ? (
-        <ThemedText
-          type="body"
-          style={[styles.buttonText, { color: "#FFFFFF" }]}
-        >
-          {children}
-        </ThemedText>
-      ) : (
-        children
-      )}
-    </AnimatedPressable>
+    <Animated.View style={[animatedStyle, wrapperStyle]}>
+      <Pressable
+        onPress={disabled ? undefined : onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        disabled={disabled}
+        style={[
+          styles.button,
+          {
+            backgroundColor: theme.primary,
+            opacity: disabled ? 0.5 : 1,
+          },
+          pressableStyle,
+        ]}
+      >
+        {typeof children === "string" ? (
+          <ThemedText
+            type="body"
+            style={[styles.buttonText, { color: "#FFFFFF" }]}
+          >
+            {children}
+          </ThemedText>
+        ) : (
+          children
+        )}
+      </Pressable>
+    </Animated.View>
   );
 }
 

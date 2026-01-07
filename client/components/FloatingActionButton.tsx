@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, Pressable } from "react-native";
+import { StyleSheet, Pressable, Platform } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -22,8 +22,6 @@ const springConfig: WithSpringConfig = {
   overshootClamping: true,
 };
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
 export function FloatingActionButton({
   onPress,
   bottomOffset = 0,
@@ -36,7 +34,7 @@ export function FloatingActionButton({
   }));
 
   const handlePressIn = () => {
-    scale.value = withSpring(0.95, springConfig);
+    scale.value = withSpring(0.9, springConfig);
   };
 
   const handlePressOut = () => {
@@ -44,10 +42,7 @@ export function FloatingActionButton({
   };
 
   return (
-    <AnimatedPressable
-      onPress={onPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
+    <Animated.View
       style={[
         styles.fab,
         {
@@ -57,8 +52,15 @@ export function FloatingActionButton({
         animatedStyle,
       ]}
     >
-      <Feather name="plus" size={24} color={Colors.light.buttonText} />
-    </AnimatedPressable>
+      <Pressable
+        onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        style={styles.fabPressable}
+      >
+        <Feather name="plus" size={28} color={Colors.light.buttonText} />
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -69,12 +71,24 @@ const styles = StyleSheet.create({
     width: Spacing.fabSize,
     height: Spacing.fabSize,
     borderRadius: BorderRadius.full,
+    overflow: "hidden",
+    ...Platform.select({
+      web: {
+        boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+      },
+      default: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.15,
+        shadowRadius: 8,
+        elevation: 4,
+      },
+    }),
+  },
+  fabPressable: {
+    width: "100%",
+    height: "100%",
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
   },
 });

@@ -27,8 +27,6 @@ const springConfig: WithSpringConfig = {
   overshootClamping: true,
 };
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
 export function ExpenseCard({
   amount,
   category,
@@ -72,51 +70,52 @@ export function ExpenseCard({
   };
 
   return (
-    <AnimatedPressable
-      onPress={onPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      style={[
-        styles.card,
-        { backgroundColor: theme.cardBackground },
-        animatedStyle,
-      ]}
-    >
-      <View
+    <Animated.View style={animatedStyle}>
+      <Pressable
+        onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
         style={[
-          styles.iconContainer,
-          { backgroundColor: categoryColor + "20" },
+          styles.card,
+          { backgroundColor: theme.cardBackground },
         ]}
       >
-        <Feather
-          name={categoryIcon as any}
-          size={20}
-          color={categoryColor}
-        />
-      </View>
-      <View style={styles.content}>
-        <ThemedText type="body" style={styles.category}>
-          {category.charAt(0).toUpperCase() + category.slice(1)}
-        </ThemedText>
-        {note ? (
-          <ThemedText
-            type="small"
-            style={[styles.note, { color: theme.textSecondary }]}
-            numberOfLines={1}
-          >
-            {note}
+        <View
+          style={[
+            styles.iconContainer,
+            { backgroundColor: categoryColor + "20" },
+          ]}
+        >
+          <Feather
+            name={categoryIcon as any}
+            size={20}
+            color={categoryColor}
+          />
+        </View>
+        <View style={styles.content}>
+          <ThemedText type="body" style={styles.category}>
+            {category.charAt(0).toUpperCase() + category.slice(1)}
           </ThemedText>
-        ) : null}
-      </View>
-      <View style={styles.right}>
-        <ThemedText type="body" style={[styles.amount, { color: theme.danger }]}>
-          -${amount.toFixed(2)}
-        </ThemedText>
-        <ThemedText type="small" style={[styles.date, { color: theme.textSecondary }]}>
-          {formatDate(date)}
-        </ThemedText>
-      </View>
-    </AnimatedPressable>
+          {note ? (
+            <ThemedText
+              type="small"
+              style={[styles.note, { color: theme.textSecondary }]}
+              numberOfLines={1}
+            >
+              {note}
+            </ThemedText>
+          ) : null}
+        </View>
+        <View style={styles.right}>
+          <ThemedText type="body" style={[styles.amount, { color: theme.danger }]}>
+            -${amount.toFixed(2)}
+          </ThemedText>
+          <ThemedText type="small" style={[styles.date, { color: theme.textSecondary }]}>
+            {formatDate(date)}
+          </ThemedText>
+        </View>
+      </Pressable>
+    </Animated.View>
   );
 }
 
