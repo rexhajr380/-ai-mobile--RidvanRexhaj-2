@@ -118,7 +118,7 @@ export default function SettingsScreen() {
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [1, 1],
         quality: 0.7,
@@ -128,17 +128,21 @@ export default function SettingsScreen() {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         setUploadingAvatar(true);
         
+        console.log("Uploading avatar from URI:", result.assets[0].uri);
         const { error } = await uploadAvatar(result.assets[0].uri);
         
         if (error) {
+          console.error("Avatar upload error:", error.message);
           Alert.alert("Upload Failed", error.message);
         } else {
+          console.log("Avatar upload successful");
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }
         
         setUploadingAvatar(false);
       }
     } catch (err: any) {
+      console.error("Image picker error:", err);
       Alert.alert("Error", "Failed to pick image");
       setUploadingAvatar(false);
     }

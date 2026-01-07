@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, StyleSheet, FlatList, RefreshControl, Alert, TextInput, Pressable } from "react-native";
+import { View, StyleSheet, FlatList, RefreshControl, Alert, TextInput, Pressable, Modal } from "react-native";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -16,6 +16,9 @@ export default function CategoriesScreen() {
   
   const [newCategoryName, setNewCategoryName] = useState("");
   const [isAdding, setIsAdding] = useState(false);
+  const [editModalVisible, setEditModalVisible] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [editCategoryName, setEditCategoryName] = useState("");
 
   const handleAddCategory = async () => {
     if (!newCategoryName.trim()) {
@@ -48,38 +51,38 @@ export default function CategoriesScreen() {
 
   const handleEditCategory = (category: Category) => {
     if (category.is_default) return;
+    setEditingCategory(category);
+    setEditCategoryName(category.name);
+    setEditModalVisible(true);
+  };
 
-    Alert.prompt(
-      "Edit Category",
-      "Enter a new name for this category",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Save",
-          onPress: async (newName: string | undefined) => {
-            if (!newName?.trim()) return;
-            
-            const exists = categories.some(
-              (c) => c.id !== category.id && c.name.toLowerCase() === newName.trim().toLowerCase()
-            );
-            
-            if (exists) {
-              Alert.alert("Error", "A category with this name already exists");
-              return;
-            }
-
-            const { error } = await updateCategory(category.id, newName.trim());
-            if (error) {
-              Alert.alert("Error", error.message);
-            } else {
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            }
-          },
-        },
-      ],
-      "plain-text",
-      category.name
+  const handleSaveEdit = async () => {
+    if (!editingCategory || !editCategoryName.trim()) return;
+    
+    const exists = categories.some(
+      (c) => c.id !== editingCategory.id && c.name.toLowerCase() === editCategoryName.trim().toLowerCase()
     );
+    
+    if (exists) {
+      Alert.alert("Error", "A category with this name already exists");
+      return;
+    }
+
+    const { error } = await updateCategory(editingCategory.id, editCategoryName.trim());
+    if (error) {
+      Alert.alert("Error", error.message);
+    } else {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setEditModalVisible(false);
+      setEditingCategory(null);
+      setEditCategoryName("");
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditModalVisible(false);
+    setEditingCategory(null);
+    setEditCategoryName("");
   };
 
   const handleDeleteCategory = (category: Category) => {
@@ -174,6 +177,61 @@ export default function CategoriesScreen() {
         }
         showsVerticalScrollIndicator={false}
       />
+
+      <Modal
+        visible={editModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={handleCancelEdit}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.backgroundDefault }]}>
+            <ThemedText type="h3" style={styles.modalTitle}>
+              Edit Category
+            </ThemedText>
+            <TextInput
+              style={[
+                styles.modalInput,
+                {
+                  backgroundColor: theme.backgroundRoot,
+                  borderColor: theme.inputBorder,
+                  color: theme.text,
+                },
+              ]}
+              placeholder="Category name"
+              placeholderTextColor={theme.textSecondary}
+              value={editCategoryName}
+              onChangeText={setEditCategoryName}
+              autoCapitalize="words"
+              autoFocus
+            />
+            <View style={styles.modalButtons}>
+              <Pressable
+                onPress={handleCancelEdit}
+                style={[
+                  styles.modalCancelButton,
+                  { borderColor: theme.inputBorder },
+                ]}
+              >
+                <ThemedText type="body">Cancel</ThemedText>
+              </Pressable>
+              <Pressable
+                onPress={handleSaveEdit}
+                disabled={!editCategoryName.trim()}
+                style={[
+                  styles.modalSaveButton,
+                  {
+                    backgroundColor: theme.primary,
+                    opacity: !editCategoryName.trim() ? 0.5 : 1,
+                  },
+                ]}
+              >
+                <ThemedText type="body" style={{ color: "#FFFFFF" }}>Save</ThemedText>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -204,6 +262,51 @@ const styles = StyleSheet.create({
   },
   addButton: {
     width: Spacing.inputHeight,
+    height: Spacing.inputHeight,
+    borderRadius: BorderRadius.sm,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.lg,
+  },
+  modalContent: {
+    width: "100%",
+    maxWidth: 400,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.xl,
+  },
+  modalTitle: {
+    marginBottom: Spacing.lg,
+    textAlign: "center",
+  },
+  modalInput: {
+    height: Spacing.inputHeight,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    fontSize: 16,
+    marginBottom: Spacing.lg,
+  },
+  modalButtons: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: Spacing.md,
+  },
+  modalCancelButton: {
+    flex: 1,
+    height: Spacing.inputHeight,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalSaveButton: {
+    flex: 1,
     height: Spacing.inputHeight,
     borderRadius: BorderRadius.sm,
     justifyContent: "center",

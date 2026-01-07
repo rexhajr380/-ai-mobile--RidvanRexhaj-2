@@ -176,19 +176,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     
     try {
       const fileName = `${user.id}/avatar-${Date.now()}.jpg`;
+      console.log("Starting avatar upload for file:", fileName);
       
       let uploadData: ArrayBuffer | Blob;
       
       if (Platform.OS === "web") {
+        console.log("Web platform: fetching blob from URI");
         const response = await fetch(uri);
         uploadData = await response.blob();
       } else {
+        console.log("Native platform: reading file as base64");
         const base64 = await FileSystem.readAsStringAsync(uri, {
           encoding: "base64",
         });
+        console.log("Base64 length:", base64.length);
         uploadData = decode(base64);
       }
       
+      console.log("Uploading to Supabase Storage...");
       const { error: uploadError } = await supabase.storage
         .from("profile-images")
         .upload(fileName, uploadData, {
@@ -196,21 +201,31 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           upsert: true,
         });
       
-      if (uploadError) throw uploadError;
+      if (uploadError) {
+        console.error("Storage upload error:", uploadError);
+        throw uploadError;
+      }
       
+      console.log("Storage upload successful, updating profile...");
       const { error: updateError } = await supabase
         .from("profiles")
-        .update({
+        .upsert({
+          id: user.id,
           avatar_path: fileName,
+          display_name: profile?.display_name || user.email?.split("@")[0] || "User",
           updated_at: new Date().toISOString(),
-        })
-        .eq("id", user.id);
+        }, { onConflict: "id" });
       
-      if (updateError) throw updateError;
+      if (updateError) {
+        console.error("Profile update error:", updateError);
+        throw updateError;
+      }
       
+      console.log("Profile updated successfully");
       await fetchProfile();
       return { error: null };
     } catch (err: any) {
+      console.error("Avatar upload failed:", err);
       return { error: new Error(err.message) };
     }
   };
@@ -369,6 +384,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (!user) return { error: new Error("Not authenticated") };
     
     try {
+      console.log("Adding category:", name);
       const { error: insertError } = await supabase
         .from("categories")
         .insert({
@@ -377,10 +393,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           is_default: false,
         });
       
-      if (insertError) throw insertError;
+      if (insertError) {
+        console.error("Add category error:", insertError);
+        throw insertError;
+      }
+      console.log("Category added successfully");
       await fetchCategories();
       return { error: null };
     } catch (err: any) {
+      console.error("Add category failed:", err);
       return { error: new Error(err.message) };
     }
   };
