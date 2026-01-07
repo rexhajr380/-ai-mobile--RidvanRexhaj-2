@@ -18,6 +18,14 @@ export interface Expense {
   date: string;
   user_id: string;
   created_at: string;
+  is_recurring?: boolean;
+  recurring_interval?: "daily" | "weekly" | "monthly" | "yearly";
+}
+
+export interface UserSettings {
+  monthlyBudget: number;
+  currency: string;
+  theme: "light" | "dark" | "system";
 }
 
 interface DataContextType {
@@ -25,6 +33,7 @@ interface DataContextType {
   categories: Category[];
   loading: boolean;
   error: string | null;
+  settings: UserSettings;
   fetchExpenses: () => Promise<void>;
   fetchCategories: () => Promise<void>;
   addExpense: (expense: Omit<Expense, "id" | "user_id" | "created_at">) => Promise<{ error: Error | null }>;
@@ -33,13 +42,22 @@ interface DataContextType {
   addCategory: (name: string) => Promise<{ error: Error | null }>;
   updateCategory: (id: string, name: string) => Promise<{ error: Error | null }>;
   deleteCategory: (id: string) => Promise<{ error: Error | null }>;
+  updateSettings: (settings: Partial<UserSettings>) => void;
   getMonthlyTotal: (date?: Date) => number;
+  getDailyTotals: (date?: Date) => { label: string; value: number }[];
   getCategoryBreakdown: (date?: Date) => { category: string; amount: number; percentage: number }[];
+  getWeeklyComparison: () => { current: number; previous: number; percentageChange: number };
 }
 
 const defaultCategories = ["food", "transport", "entertainment", "shopping", "bills", "health", "other"];
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
+
+const defaultSettings: UserSettings = {
+  monthlyBudget: 2000,
+  currency: "USD",
+  theme: "system",
+};
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
@@ -47,6 +65,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [settings, setSettings] = useState<UserSettings>(defaultSettings);
+
+  const updateSettings = useCallback((newSettings: Partial<UserSettings>) => {
+    setSettings((prev) => ({ ...prev, ...newSettings }));
+  }, []);
 
   const fetchExpenses = useCallback(async () => {
     if (!user) return;
@@ -267,6 +290,68 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       .sort((a, b) => b.amount - a.amount);
   };
 
+  const getDailyTotals = (date: Date = new Date()) => {
+    const year = date.getFullYear();
+    const month = date.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    
+    const dailyTotals: Record<number, number> = {};
+    
+    expenses.forEach((expense) => {
+      const expenseDate = new Date(expense.date);
+      if (expenseDate.getFullYear() === year && expenseDate.getMonth() === month) {
+        const day = expenseDate.getDate();
+        dailyTotals[day] = (dailyTotals[day] || 0) + expense.amount;
+      }
+    });
+
+    const today = new Date();
+    const currentDay = today.getFullYear() === year && today.getMonth() === month 
+      ? today.getDate() 
+      : daysInMonth;
+
+    const numPoints = Math.min(7, currentDay);
+    const startDay = Math.max(1, currentDay - numPoints + 1);
+    
+    const result: { label: string; value: number }[] = [];
+    for (let d = startDay; d <= currentDay; d++) {
+      result.push({
+        label: d.toString(),
+        value: dailyTotals[d] || 0,
+      });
+    }
+    
+    return result;
+  };
+
+  const getWeeklyComparison = () => {
+    const today = new Date();
+    const startOfThisWeek = new Date(today);
+    startOfThisWeek.setDate(today.getDate() - today.getDay());
+    startOfThisWeek.setHours(0, 0, 0, 0);
+    
+    const startOfLastWeek = new Date(startOfThisWeek);
+    startOfLastWeek.setDate(startOfLastWeek.getDate() - 7);
+    
+    let current = 0;
+    let previous = 0;
+    
+    expenses.forEach((expense) => {
+      const expenseDate = new Date(expense.date);
+      if (expenseDate >= startOfThisWeek) {
+        current += expense.amount;
+      } else if (expenseDate >= startOfLastWeek && expenseDate < startOfThisWeek) {
+        previous += expense.amount;
+      }
+    });
+    
+    const percentageChange = previous > 0 
+      ? ((current - previous) / previous) * 100 
+      : current > 0 ? 100 : 0;
+    
+    return { current, previous, percentageChange };
+  };
+
   useEffect(() => {
     if (user) {
       fetchExpenses();
@@ -284,6 +369,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         categories,
         loading,
         error,
+        settings,
         fetchExpenses,
         fetchCategories,
         addExpense,
@@ -292,8 +378,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         addCategory,
         updateCategory,
         deleteCategory,
+        updateSettings,
         getMonthlyTotal,
+        getDailyTotals,
         getCategoryBreakdown,
+        getWeeklyComparison,
       }}
     >
       {children}

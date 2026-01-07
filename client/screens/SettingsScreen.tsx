@@ -1,11 +1,14 @@
-import React from "react";
-import { View, StyleSheet, ScrollView, Alert, Pressable } from "react-native";
+import React, { useState } from "react";
+import { View, StyleSheet, ScrollView, Alert, Pressable, Switch, TextInput } from "react-native";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { ThemedText } from "@/components/ThemedText";
+import { GlassCard } from "@/components/GlassCard";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/context/AuthContext";
+import { useData } from "@/context/DataContext";
 import { Spacing, BorderRadius } from "@/constants/theme";
 
 interface SettingsItemProps {
@@ -15,6 +18,7 @@ interface SettingsItemProps {
   onPress?: () => void;
   danger?: boolean;
   showArrow?: boolean;
+  rightElement?: React.ReactNode;
 }
 
 function SettingsItem({
@@ -24,28 +28,20 @@ function SettingsItem({
   onPress,
   danger = false,
   showArrow = true,
+  rightElement,
 }: SettingsItemProps) {
   const { theme } = useTheme();
-  const iconColor = danger ? theme.danger : theme.text;
+  const iconColor = danger ? theme.danger : theme.primary;
 
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.settingsItem,
-        {
-          backgroundColor: theme.cardBackground,
-          opacity: pressed ? 0.7 : 1,
-        },
-      ]}
-    >
+  const content = (
+    <>
       <View
         style={[
           styles.iconContainer,
-          { backgroundColor: danger ? theme.danger + "15" : theme.backgroundSecondary },
+          { backgroundColor: danger ? theme.danger + "15" : theme.primary + "15" },
         ]}
       >
-        <Feather name={icon as any} size={20} color={iconColor} />
+        <Feather name={icon as any} size={18} color={iconColor} />
       </View>
       <View style={styles.itemContent}>
         <ThemedText
@@ -55,22 +51,54 @@ function SettingsItem({
           {title}
         </ThemedText>
         {subtitle ? (
-          <ThemedText type="small" style={{ color: theme.textSecondary }}>
+          <ThemedText type="caption" style={{ color: theme.textSecondary }}>
             {subtitle}
           </ThemedText>
         ) : null}
       </View>
-      {showArrow && onPress ? (
-        <Feather name="chevron-right" size={20} color={theme.textSecondary} />
+      {rightElement}
+      {showArrow && onPress && !rightElement ? (
+        <Feather name="chevron-right" size={18} color={theme.textSecondary} />
       ) : null}
-    </Pressable>
+    </>
   );
+
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          onPress();
+        }}
+        style={({ pressed }) => [
+          styles.settingsItem,
+          { opacity: pressed ? 0.7 : 1 },
+        ]}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+
+  return <View style={styles.settingsItem}>{content}</View>;
 }
 
+const currencies = [
+  { code: "USD", symbol: "$", name: "US Dollar" },
+  { code: "EUR", symbol: "\u20AC", name: "Euro" },
+  { code: "GBP", symbol: "\u00A3", name: "British Pound" },
+  { code: "JPY", symbol: "\u00A5", name: "Japanese Yen" },
+  { code: "CAD", symbol: "C$", name: "Canadian Dollar" },
+  { code: "AUD", symbol: "A$", name: "Australian Dollar" },
+];
+
 export default function SettingsScreen() {
-  const { theme } = useTheme();
+  const { theme, isDark, toggleTheme } = useTheme();
   const { user, signOut } = useAuth();
+  const { settings, updateSettings, expenses } = useData();
   const tabBarHeight = useBottomTabBarHeight();
+  const [showBudgetInput, setShowBudgetInput] = useState(false);
+  const [budgetValue, setBudgetValue] = useState(settings.monthlyBudget.toString());
 
   const handleLogout = () => {
     Alert.alert(
@@ -84,6 +112,60 @@ export default function SettingsScreen() {
           onPress: async () => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             await signOut();
+          },
+        },
+      ]
+    );
+  };
+
+  const handleCurrencyChange = () => {
+    Alert.alert(
+      "Select Currency",
+      "Choose your preferred currency",
+      currencies.map((currency) => ({
+        text: `${currency.symbol} ${currency.code}`,
+        onPress: () => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          updateSettings({ currency: currency.code });
+        },
+      }))
+    );
+  };
+
+  const handleBudgetSave = () => {
+    const value = parseFloat(budgetValue);
+    if (!isNaN(value) && value > 0) {
+      updateSettings({ monthlyBudget: value });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+    setShowBudgetInput(false);
+  };
+
+  const handleExportData = () => {
+    const csvHeader = "Date,Category,Amount,Note\n";
+    const csvData = expenses
+      .map((e) => `${e.date},${e.category},${e.amount},"${e.note || ""}"`)
+      .join("\n");
+    
+    Alert.alert(
+      "Export Data",
+      `Ready to export ${expenses.length} expenses.\n\nThis feature will be available in the next update.`,
+      [{ text: "OK" }]
+    );
+  };
+
+  const handleClearData = () => {
+    Alert.alert(
+      "Clear All Data",
+      "This will delete all your expenses. This action cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Clear All",
+          style: "destructive",
+          onPress: () => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+            Alert.alert("Info", "Contact support to clear all data.");
           },
         },
       ]
@@ -110,10 +192,7 @@ export default function SettingsScreen() {
                   style: "destructive",
                   onPress: () => {
                     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-                    Alert.alert(
-                      "Contact Support",
-                      "To delete your account, please contact support."
-                    );
+                    Alert.alert("Contact Support", "To delete your account, please contact support.");
                   },
                 },
               ]
@@ -129,6 +208,16 @@ export default function SettingsScreen() {
     return user.email.charAt(0).toUpperCase();
   };
 
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: settings.currency,
+      minimumFractionDigits: 0,
+    }).format(value);
+  };
+
+  const currentCurrency = currencies.find((c) => c.code === settings.currency) || currencies[0];
+
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
@@ -139,71 +228,175 @@ export default function SettingsScreen() {
       }}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.profileSection}>
-        <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
-          <ThemedText type="h2" style={styles.avatarText}>
-            {getUserInitials()}
+      <Animated.View entering={FadeInDown.duration(400).delay(0)}>
+        <GlassCard gradient style={styles.profileCard}>
+          <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
+            <ThemedText type="h2" style={styles.avatarText}>
+              {getUserInitials()}
+            </ThemedText>
+          </View>
+          <ThemedText type="h4" style={styles.userName}>
+            {user?.email?.split("@")[0] || "User"}
           </ThemedText>
-        </View>
-        <ThemedText type="body" style={styles.email}>
-          {user?.email || "Not signed in"}
-        </ThemedText>
-      </View>
+          <ThemedText type="caption" style={{ color: theme.textSecondary }}>
+            {user?.email || "Not signed in"}
+          </ThemedText>
+          <View style={styles.statsRow}>
+            <View style={styles.statItem}>
+              <ThemedText type="h4" style={{ color: theme.primary }}>
+                {expenses.length}
+              </ThemedText>
+              <ThemedText type="caption" style={{ color: theme.textSecondary }}>
+                Expenses
+              </ThemedText>
+            </View>
+            <View style={[styles.statDivider, { backgroundColor: theme.border }]} />
+            <View style={styles.statItem}>
+              <ThemedText type="h4" style={{ color: theme.primary }}>
+                {formatCurrency(settings.monthlyBudget)}
+              </ThemedText>
+              <ThemedText type="caption" style={{ color: theme.textSecondary }}>
+                Budget
+              </ThemedText>
+            </View>
+          </View>
+        </GlassCard>
+      </Animated.View>
 
-      <View style={styles.section}>
-        <ThemedText type="small" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
-          Account
-        </ThemedText>
-        <View style={[styles.sectionContent, { backgroundColor: theme.cardBackground }]}>
-          <SettingsItem
-            icon="mail"
-            title="Email"
-            subtitle={user?.email}
-            showArrow={false}
-          />
+      <Animated.View entering={FadeInDown.duration(400).delay(100)}>
+        <View style={styles.section}>
+          <ThemedText type="small" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+            Budget
+          </ThemedText>
+          <View style={[styles.sectionContent, { backgroundColor: theme.cardBackground }]}>
+            <SettingsItem
+              icon="target"
+              title="Monthly Budget"
+              subtitle={formatCurrency(settings.monthlyBudget)}
+              onPress={() => {
+                setBudgetValue(settings.monthlyBudget.toString());
+                setShowBudgetInput(true);
+              }}
+            />
+            {showBudgetInput ? (
+              <Animated.View 
+                entering={FadeIn.duration(200)}
+                style={[styles.budgetInputContainer, { borderTopColor: theme.border }]}
+              >
+                <TextInput
+                  style={[styles.budgetInput, { color: theme.text, borderColor: theme.inputBorder }]}
+                  value={budgetValue}
+                  onChangeText={setBudgetValue}
+                  keyboardType="numeric"
+                  placeholder="Enter budget"
+                  placeholderTextColor={theme.textSecondary}
+                  autoFocus
+                />
+                <Pressable
+                  onPress={handleBudgetSave}
+                  style={[styles.budgetSaveButton, { backgroundColor: theme.primary }]}
+                >
+                  <ThemedText type="small" style={{ color: "#FFFFFF" }}>
+                    Save
+                  </ThemedText>
+                </Pressable>
+              </Animated.View>
+            ) : null}
+            <View style={[styles.separator, { backgroundColor: theme.border }]} />
+            <SettingsItem
+              icon="dollar-sign"
+              title="Currency"
+              subtitle={`${currentCurrency.symbol} ${currentCurrency.name}`}
+              onPress={handleCurrencyChange}
+            />
+          </View>
         </View>
-      </View>
+      </Animated.View>
 
-      <View style={styles.section}>
-        <ThemedText type="small" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
-          About
-        </ThemedText>
-        <View style={[styles.sectionContent, { backgroundColor: theme.cardBackground }]}>
-          <SettingsItem
-            icon="info"
-            title="Version"
-            subtitle="1.0.0"
-            showArrow={false}
-          />
-          <View style={[styles.separator, { backgroundColor: theme.border }]} />
-          <SettingsItem
-            icon="heart"
-            title="Made with Budget Manager"
-            showArrow={false}
-          />
+      <Animated.View entering={FadeInDown.duration(400).delay(200)}>
+        <View style={styles.section}>
+          <ThemedText type="small" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+            Appearance
+          </ThemedText>
+          <View style={[styles.sectionContent, { backgroundColor: theme.cardBackground }]}>
+            <SettingsItem
+              icon="moon"
+              title="Dark Mode"
+              subtitle={isDark ? "On" : "Off"}
+              rightElement={
+                <Switch
+                  value={isDark}
+                  onValueChange={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    toggleTheme();
+                  }}
+                  trackColor={{ false: theme.border, true: theme.primary + "60" }}
+                  thumbColor={isDark ? theme.primary : theme.backgroundSecondary}
+                />
+              }
+              showArrow={false}
+            />
+          </View>
         </View>
-      </View>
+      </Animated.View>
 
-      <View style={styles.section}>
-        <ThemedText type="small" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
-          Actions
-        </ThemedText>
-        <View style={[styles.sectionContent, { backgroundColor: theme.cardBackground }]}>
-          <SettingsItem
-            icon="log-out"
-            title="Log Out"
-            onPress={handleLogout}
-            danger
-          />
-          <View style={[styles.separator, { backgroundColor: theme.border }]} />
-          <SettingsItem
-            icon="trash-2"
-            title="Delete Account"
-            onPress={handleDeleteAccount}
-            danger
-          />
+      <Animated.View entering={FadeInDown.duration(400).delay(300)}>
+        <View style={styles.section}>
+          <ThemedText type="small" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+            Data
+          </ThemedText>
+          <View style={[styles.sectionContent, { backgroundColor: theme.cardBackground }]}>
+            <SettingsItem
+              icon="download"
+              title="Export Data"
+              subtitle="Download your expenses as CSV"
+              onPress={handleExportData}
+            />
+            <View style={[styles.separator, { backgroundColor: theme.border }]} />
+            <SettingsItem
+              icon="trash"
+              title="Clear All Data"
+              onPress={handleClearData}
+              danger
+            />
+          </View>
         </View>
-      </View>
+      </Animated.View>
+
+      <Animated.View entering={FadeInDown.duration(400).delay(400)}>
+        <View style={styles.section}>
+          <ThemedText type="small" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+            Account
+          </ThemedText>
+          <View style={[styles.sectionContent, { backgroundColor: theme.cardBackground }]}>
+            <SettingsItem
+              icon="log-out"
+              title="Log Out"
+              onPress={handleLogout}
+              danger
+            />
+            <View style={[styles.separator, { backgroundColor: theme.border }]} />
+            <SettingsItem
+              icon="user-x"
+              title="Delete Account"
+              onPress={handleDeleteAccount}
+              danger
+            />
+          </View>
+        </View>
+      </Animated.View>
+
+      <Animated.View 
+        entering={FadeInDown.duration(400).delay(500)}
+        style={styles.footer}
+      >
+        <ThemedText type="caption" style={{ color: theme.textSecondary, textAlign: "center" }}>
+          Budget Manager v1.0.0
+        </ThemedText>
+        <ThemedText type="caption" style={{ color: theme.textSecondary, textAlign: "center", marginTop: 4 }}>
+          Made with care
+        </ThemedText>
+      </Animated.View>
     </ScrollView>
   );
 }
@@ -212,14 +405,15 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  profileSection: {
+  profileCard: {
     alignItems: "center",
     paddingVertical: Spacing.xl,
+    marginBottom: Spacing.lg,
   },
   avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: Spacing.md,
@@ -228,11 +422,27 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontWeight: "700",
   },
-  email: {
-    fontWeight: "500",
+  userName: {
+    marginBottom: 4,
+  },
+  statsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: Spacing.lg,
+    paddingTop: Spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(0,0,0,0.05)",
+  },
+  statItem: {
+    alignItems: "center",
+    paddingHorizontal: Spacing.xl,
+  },
+  statDivider: {
+    width: 1,
+    height: 32,
   },
   section: {
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.lg,
   },
   sectionTitle: {
     marginBottom: Spacing.sm,
@@ -242,17 +452,18 @@ const styles = StyleSheet.create({
     marginLeft: Spacing.xs,
   },
   sectionContent: {
-    borderRadius: BorderRadius.md,
+    borderRadius: BorderRadius.lg,
     overflow: "hidden",
   },
   settingsItem: {
     flexDirection: "row",
     alignItems: "center",
-    padding: Spacing.lg,
+    padding: Spacing.md,
+    paddingVertical: Spacing.lg,
   },
   iconContainer: {
-    width: 36,
-    height: 36,
+    width: 32,
+    height: 32,
     borderRadius: BorderRadius.sm,
     justifyContent: "center",
     alignItems: "center",
@@ -266,6 +477,31 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: 1,
-    marginLeft: Spacing.lg + 36 + Spacing.md,
+    marginLeft: Spacing.md + 32 + Spacing.md,
+  },
+  budgetInputContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.md,
+    gap: Spacing.sm,
+    borderTopWidth: 1,
+  },
+  budgetInput: {
+    flex: 1,
+    height: 40,
+    borderWidth: 1,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.md,
+    fontSize: 16,
+  },
+  budgetSaveButton: {
+    height: 40,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.sm,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  footer: {
+    paddingVertical: Spacing.xl,
   },
 });
