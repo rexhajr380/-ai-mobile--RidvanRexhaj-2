@@ -16,21 +16,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Expenses array is required" });
       }
 
-      const totalSpent = expenses.reduce((sum: number, e: any) => sum + e.amount, 0);
+      const totalSpent = expenses.reduce((sum: number, e: any) => sum + (e.amount || 0), 0);
+      const budget = monthlyBudget && monthlyBudget > 0 ? monthlyBudget : 1000;
+      const currencySymbol = currency || "$";
       const categoryTotals: Record<string, number> = {};
       expenses.forEach((e: any) => {
         categoryTotals[e.category] = (categoryTotals[e.category] || 0) + e.amount;
       });
 
       const categoryBreakdown = Object.entries(categoryTotals)
-        .map(([cat, amount]) => `${cat}: ${currency}${amount.toFixed(2)}`)
+        .map(([cat, amount]) => `${cat}: ${currencySymbol}${amount.toFixed(2)}`)
         .join(", ");
 
+      const budgetUsedPercent = Math.min(((totalSpent / budget) * 100), 999).toFixed(1);
+      
       const prompt = `You are a helpful financial advisor. Based on the following spending data, provide 3-5 practical, actionable tips to help manage spending better.
 
-Monthly Budget: ${currency}${monthlyBudget}
-Total Spent This Month: ${currency}${totalSpent.toFixed(2)}
-Budget Used: ${((totalSpent / monthlyBudget) * 100).toFixed(1)}%
+Monthly Budget: ${currencySymbol}${budget}
+Total Spent This Month: ${currencySymbol}${totalSpent.toFixed(2)}
+Budget Used: ${budgetUsedPercent}%
 Spending by Category: ${categoryBreakdown || "No expenses yet"}
 Number of Transactions: ${expenses.length}
 

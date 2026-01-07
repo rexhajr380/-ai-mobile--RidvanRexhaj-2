@@ -48,9 +48,9 @@ client/
 └── screens/
     ├── AddExpenseScreen.tsx
     ├── AuthScreen.tsx
-    ├── CategoriesScreen.tsx
     ├── DashboardScreen.tsx
     ├── ExpensesScreen.tsx
+    ├── InsightsScreen.tsx    # AI-powered spending insights
     └── SettingsScreen.tsx
 
 server/
@@ -65,7 +65,7 @@ server/
 - **Authentication**: Email/password sign up and sign in
 - **Dashboard**: Monthly spending summary with category breakdown
 - **Expenses**: Full CRUD operations for expense entries (create, read, update, delete)
-- **Categories**: Default and custom expense categories
+- **AI Insights**: AI-powered spending analysis and personalized budget advice (uses Replit AI Integrations)
 - **Profile**: User profiles with avatar image upload (stored in Supabase Storage)
 - **Settings**: Account management, budget settings, currency preferences, and logout
 
@@ -99,12 +99,6 @@ The app follows the iOS 26 liquid glass design language with:
 - Smooth spring animations
 - Haptic feedback on important actions
 
-## Default Categories
+## AI Integration
 
-- Food
-- Transport
-- Entertainment
-- Shopping
-- Bills
-- Health
-- Other
+The app uses Replit AI Integrations for the spending insights feature. This provides OpenAI-compatible API access without requiring your own API key - charges are billed to your Replit credits. The AI analyzes your spending patterns and provides personalized budget advice.
