@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from "react";
-import { View, StyleSheet, Alert, Pressable, Platform } from "react-native";
+import { View, StyleSheet, Alert, Pressable, Platform, ActivityIndicator, Linking } from "react-native";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as Location from "expo-location";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
@@ -43,6 +44,9 @@ export default function AddExpenseScreen() {
   const [note, setNote] = useState("");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [saving, setSaving] = useState(false);
+  const [location, setLocation] = useState<{ latitude: number; longitude: number; name?: string } | null>(null);
+  const [loadingLocation, setLoadingLocation] = useState(false);
+  const [locationPermission, requestLocationPermission] = Location.useForegroundPermissions();
 
   useEffect(() => {
     if (existingExpense) {
@@ -50,6 +54,13 @@ export default function AddExpenseScreen() {
       setSelectedCategory(existingExpense.category);
       setNote(existingExpense.note || "");
       setDate(existingExpense.date);
+      if (existingExpense.latitude && existingExpense.longitude) {
+        setLocation({
+          latitude: existingExpense.latitude,
+          longitude: existingExpense.longitude,
+          name: existingExpense.location_name,
+        });
+      }
     }
   }, [existingExpense]);
 
@@ -114,12 +125,18 @@ export default function AddExpenseScreen() {
     setSaving(true);
 
     try {
-      const expenseData = {
+      const expenseData: any = {
         amount: parseFloat(parsedAmount.toFixed(2)),
         category: selectedCategory,
         note: note.trim() || undefined,
         date,
       };
+
+      if (location) {
+        expenseData.latitude = location.latitude;
+        expenseData.longitude = location.longitude;
+        expenseData.location_name = location.name;
+      }
 
       const { error } = isEditing
         ? await updateExpense(expenseId!, expenseData)
@@ -169,6 +186,77 @@ export default function AddExpenseScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const current = parseFloat(amount) || 0;
     setAmount((current + quickAmount).toString());
+  };
+
+  const handleGetLocation = async () => {
+    if (Platform.OS === "web") {
+      Alert.alert("Location", "Location tracking is available in the Expo Go app on your mobile device.");
+      return;
+    }
+
+    if (!locationPermission) return;
+
+    if (!locationPermission.granted) {
+      if (locationPermission.status === "denied" && !locationPermission.canAskAgain) {
+        Alert.alert(
+          "Location Permission Required",
+          "Please enable location access in your device settings to tag expense locations.",
+          [
+            { text: "Cancel", style: "cancel" },
+            {
+              text: "Open Settings",
+              onPress: async () => {
+                try {
+                  await Linking.openSettings();
+                } catch (error) {
+                  console.log("Could not open settings");
+                }
+              },
+            },
+          ]
+        );
+        return;
+      }
+      
+      const { granted } = await requestLocationPermission();
+      if (!granted) return;
+    }
+
+    setLoadingLocation(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    try {
+      const currentLocation = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+
+      const { latitude, longitude } = currentLocation.coords;
+      
+      let locationName: string | undefined;
+      try {
+        const [address] = await Location.reverseGeocodeAsync({ latitude, longitude });
+        if (address) {
+          const parts = [address.street, address.city, address.region].filter(Boolean);
+          locationName = parts.join(", ") || undefined;
+        }
+      } catch (geocodeError) {
+        console.log("Geocoding failed:", geocodeError);
+      }
+
+      setLocation({ latitude, longitude, name: locationName });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err: any) {
+      console.error("Location error:", err);
+      Alert.alert("Error", "Could not get your location. Please try again.");
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setLoadingLocation(false);
+    }
+  };
+
+  const handleRemoveLocation = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setLocation(null);
   };
 
   const handleCategorySelect = (categoryName: string) => {
@@ -324,6 +412,52 @@ export default function AddExpenseScreen() {
         </View>
       </Animated.View>
 
+      <Animated.View entering={FadeInDown.duration(300).delay(175)}>
+        <View style={[styles.section, { backgroundColor: theme.cardBackground }]}>
+          <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+            LOCATION (OPTIONAL)
+          </ThemedText>
+          {location ? (
+            <View style={styles.locationDisplay}>
+              <View style={styles.locationInfo}>
+                <Feather name="map-pin" size={20} color={theme.primary} />
+                <View style={styles.locationText}>
+                  <ThemedText type="body" numberOfLines={1}>
+                    {location.name || "Location saved"}
+                  </ThemedText>
+                  <ThemedText type="caption" style={{ color: theme.textSecondary }}>
+                    {location.latitude.toFixed(4)}, {location.longitude.toFixed(4)}
+                  </ThemedText>
+                </View>
+              </View>
+              <Pressable
+                onPress={handleRemoveLocation}
+                hitSlop={8}
+                style={[styles.removeLocationBtn, { backgroundColor: theme.danger + "15" }]}
+              >
+                <Feather name="x" size={16} color={theme.danger} />
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable
+              onPress={handleGetLocation}
+              disabled={loadingLocation}
+              style={[styles.locationButton, { borderColor: theme.inputBorder }]}
+            >
+              {loadingLocation ? (
+                <ActivityIndicator size="small" color={theme.primary} />
+              ) : (
+                <Feather name="map-pin" size={20} color={theme.primary} />
+              )}
+              <ThemedText type="body" style={styles.locationButtonText}>
+                {loadingLocation ? "Getting location..." : "Add current location"}
+              </ThemedText>
+              <Feather name="plus" size={18} color={theme.textSecondary} />
+            </Pressable>
+          )}
+        </View>
+      </Animated.View>
+
       <Animated.View entering={FadeInDown.duration(300).delay(200)}>
         <Button 
           onPress={handleSave} 
@@ -427,5 +561,40 @@ const styles = StyleSheet.create({
   },
   saveButton: {
     marginTop: Spacing.md,
+  },
+  locationButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: Spacing.inputHeight,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+  },
+  locationButtonText: {
+    flex: 1,
+    marginLeft: Spacing.md,
+  },
+  locationDisplay: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: Spacing.sm,
+  },
+  locationInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+  },
+  locationText: {
+    marginLeft: Spacing.md,
+    flex: 1,
+  },
+  removeLocationBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: BorderRadius.full,
+    justifyContent: "center",
+    alignItems: "center",
+    marginLeft: Spacing.sm,
   },
 });

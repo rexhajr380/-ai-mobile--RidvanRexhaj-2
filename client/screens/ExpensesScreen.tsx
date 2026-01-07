@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from "react";
-import { View, StyleSheet, FlatList, RefreshControl, Alert, TextInput, Pressable, SectionList } from "react-native";
+import { View, StyleSheet, FlatList, RefreshControl, Alert, TextInput, Pressable, SectionList, Platform } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -169,6 +169,15 @@ export default function ExpensesScreen() {
     navigation.navigate("AddExpense");
   };
 
+  const handleOpenMap = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    navigation.navigate("ExpenseMap");
+  };
+
+  const expensesWithLocation = useMemo(() => {
+    return expenses.filter((e) => e.latitude && e.longitude);
+  }, [expenses]);
+
   const handleExpensePress = (expenseId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     navigation.navigate("AddExpense", { expenseId });
@@ -250,6 +259,18 @@ export default function ExpensesScreen() {
             </ThemedText>
           </View>
         </View>
+        {expensesWithLocation.length > 0 && Platform.OS !== "web" ? (
+          <Pressable
+            onPress={handleOpenMap}
+            style={[styles.mapButton, { backgroundColor: theme.primary + "15" }]}
+          >
+            <Feather name="map-pin" size={16} color={theme.primary} />
+            <ThemedText type="small" style={{ color: theme.primary, marginLeft: 6 }}>
+              View {expensesWithLocation.length} on Map
+            </ThemedText>
+            <Feather name="chevron-right" size={16} color={theme.primary} />
+          </Pressable>
+        ) : null}
       </View>
 
       <View style={styles.searchRow}>
@@ -407,6 +428,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+  },
+  mapButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: Spacing.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.full,
   },
   summaryItem: {
     flex: 1,

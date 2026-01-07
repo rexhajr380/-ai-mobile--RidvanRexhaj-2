@@ -1,9 +1,10 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { Platform } from "react-native";
 import { File } from "expo-file-system/next";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 import { getApiUrl } from "@/lib/query-client";
+import { scheduleBudgetAlertNotification } from "@/lib/notifications";
 
 export interface Category {
   id: string;
@@ -23,12 +24,17 @@ export interface Expense {
   created_at: string;
   is_recurring?: boolean;
   recurring_interval?: "daily" | "weekly" | "monthly" | "yearly";
+  latitude?: number;
+  longitude?: number;
+  location_name?: string;
 }
 
 export interface UserSettings {
   monthlyBudget: number;
   currency: string;
   theme: "light" | "dark" | "system";
+  budgetAlertEnabled: boolean;
+  budgetAlertThreshold: number;
 }
 
 export interface UserProfile {
@@ -38,6 +44,8 @@ export interface UserProfile {
   avatar_url: string | null;
   monthly_budget: number;
   currency: string;
+  budget_alert_enabled: boolean;
+  budget_alert_threshold: number;
 }
 
 interface DataContextType {
@@ -82,6 +90,8 @@ const defaultSettings: UserSettings = {
   monthlyBudget: 2000,
   currency: "USD",
   theme: "system",
+  budgetAlertEnabled: false,
+  budgetAlertThreshold: 1000,
 };
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
@@ -127,12 +137,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           avatar_url: avatarUrl,
           monthly_budget: parseFloat(data.monthly_budget) || 2000,
           currency: data.currency || "USD",
+          budget_alert_enabled: data.budget_alert_enabled ?? false,
+          budget_alert_threshold: parseFloat(data.budget_alert_threshold) || 1000,
         });
         
         setSettings((prev) => ({
           ...prev,
           monthlyBudget: parseFloat(data.monthly_budget) || 2000,
           currency: data.currency || "USD",
+          budgetAlertEnabled: data.budget_alert_enabled ?? false,
+          budgetAlertThreshold: parseFloat(data.budget_alert_threshold) || 1000,
         }));
       } else {
         setProfile({
@@ -142,6 +156,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           avatar_url: null,
           monthly_budget: defaultSettings.monthlyBudget,
           currency: defaultSettings.currency,
+          budget_alert_enabled: false,
+          budget_alert_threshold: defaultSettings.budgetAlertThreshold,
         });
       }
     } catch (err: any) {
@@ -258,6 +274,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (newSettings.currency !== undefined) {
         profileUpdate.currency = newSettings.currency;
       }
+      if (newSettings.budgetAlertEnabled !== undefined) {
+        profileUpdate.budget_alert_enabled = newSettings.budgetAlertEnabled;
+      }
+      if (newSettings.budgetAlertThreshold !== undefined) {
+        profileUpdate.budget_alert_threshold = newSettings.budgetAlertThreshold;
+      }
       
       profileUpdate.updated_at = new Date().toISOString();
       
@@ -338,10 +360,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user]);
 
+  const lastAlertSentRef = useRef<string | null>(null);
+
   const addExpense = async (expense: Omit<Expense, "id" | "user_id" | "created_at">) => {
     if (!user) return { error: new Error("Not authenticated") };
     
     try {
+      const previousTotal = getMonthlyTotal();
+      
       const { error: insertError } = await supabase
         .from("expenses")
         .insert({
@@ -351,6 +377,21 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       
       if (insertError) throw insertError;
       await fetchExpenses();
+      
+      const newTotal = previousTotal + expense.amount;
+      const threshold = settings.budgetAlertThreshold;
+      const monthKey = new Date().toISOString().slice(0, 7);
+      
+      if (
+        settings.budgetAlertEnabled &&
+        previousTotal < threshold &&
+        newTotal >= threshold &&
+        lastAlertSentRef.current !== monthKey
+      ) {
+        lastAlertSentRef.current = monthKey;
+        await scheduleBudgetAlertNotification(newTotal, threshold, settings.currency);
+      }
+      
       return { error: null };
     } catch (err: any) {
       return { error: new Error(err.message) };

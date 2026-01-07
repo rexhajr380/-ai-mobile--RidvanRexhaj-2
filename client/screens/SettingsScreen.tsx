@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { View, StyleSheet, ScrollView, Alert, Pressable, Switch, TextInput, ActivityIndicator, Platform } from "react-native";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
@@ -12,6 +12,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { Spacing, BorderRadius } from "@/constants/theme";
+import { requestNotificationPermission, checkNotificationPermission } from "@/lib/notifications";
 
 interface SettingsItemProps {
   icon: string;
@@ -102,6 +103,17 @@ export default function SettingsScreen() {
   const [showBudgetInput, setShowBudgetInput] = useState(false);
   const [budgetValue, setBudgetValue] = useState(settings.monthlyBudget.toString());
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [showAlertThresholdInput, setShowAlertThresholdInput] = useState(false);
+  const [alertThresholdValue, setAlertThresholdValue] = useState(settings.budgetAlertThreshold.toString());
+  const [notificationPermissionGranted, setNotificationPermissionGranted] = useState(false);
+
+  useEffect(() => {
+    checkNotificationPermission().then(setNotificationPermissionGranted);
+  }, []);
+
+  useEffect(() => {
+    setAlertThresholdValue(settings.budgetAlertThreshold.toString());
+  }, [settings.budgetAlertThreshold]);
 
   const handlePickImage = async () => {
     try {
@@ -187,6 +199,35 @@ export default function SettingsScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
     setShowBudgetInput(false);
+  };
+
+  const handleAlertThresholdSave = () => {
+    const value = parseFloat(alertThresholdValue);
+    if (!isNaN(value) && value > 0) {
+      updateSettings({ budgetAlertThreshold: value });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+    setShowAlertThresholdInput(false);
+  };
+
+  const handleToggleBudgetAlert = async (enabled: boolean) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    
+    if (enabled && !notificationPermissionGranted) {
+      const granted = await requestNotificationPermission();
+      setNotificationPermissionGranted(granted);
+      
+      if (!granted) {
+        Alert.alert(
+          "Notification Permission Required",
+          "Please enable notifications to receive budget alerts.",
+          [{ text: "OK" }]
+        );
+        return;
+      }
+    }
+    
+    updateSettings({ budgetAlertEnabled: enabled });
   };
 
   const handleExportData = () => {
@@ -382,6 +423,68 @@ export default function SettingsScreen() {
               subtitle={`${currentCurrency.symbol} ${currentCurrency.name}`}
               onPress={handleCurrencyChange}
             />
+          </View>
+        </View>
+      </Animated.View>
+
+      <Animated.View entering={FadeInDown.duration(400).delay(150)}>
+        <View style={styles.section}>
+          <ThemedText type="small" style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+            Budget Alerts
+          </ThemedText>
+          <View style={[styles.sectionContent, { backgroundColor: theme.cardBackground }]}>
+            <SettingsItem
+              icon="bell"
+              title="Enable Budget Alerts"
+              subtitle="Get notified when spending reaches threshold"
+              rightElement={
+                <Switch
+                  value={settings.budgetAlertEnabled}
+                  onValueChange={handleToggleBudgetAlert}
+                  trackColor={{ false: theme.border, true: theme.primary + "60" }}
+                  thumbColor={settings.budgetAlertEnabled ? theme.primary : theme.backgroundSecondary}
+                />
+              }
+              showArrow={false}
+            />
+            {settings.budgetAlertEnabled ? (
+              <>
+                <View style={[styles.separator, { backgroundColor: theme.border }]} />
+                <SettingsItem
+                  icon="alert-triangle"
+                  title="Alert Threshold"
+                  subtitle={formatCurrency(settings.budgetAlertThreshold)}
+                  onPress={() => {
+                    setAlertThresholdValue(settings.budgetAlertThreshold.toString());
+                    setShowAlertThresholdInput(true);
+                  }}
+                />
+                {showAlertThresholdInput ? (
+                  <Animated.View 
+                    entering={FadeIn.duration(200)}
+                    style={[styles.budgetInputContainer, { borderTopColor: theme.border }]}
+                  >
+                    <TextInput
+                      style={[styles.budgetInput, { color: theme.text, borderColor: theme.inputBorder }]}
+                      value={alertThresholdValue}
+                      onChangeText={setAlertThresholdValue}
+                      keyboardType="numeric"
+                      placeholder="Enter threshold"
+                      placeholderTextColor={theme.textSecondary}
+                      autoFocus
+                    />
+                    <Pressable
+                      onPress={handleAlertThresholdSave}
+                      style={[styles.budgetSaveButton, { backgroundColor: theme.primary }]}
+                    >
+                      <ThemedText type="small" style={{ color: "#FFFFFF" }}>
+                        Save
+                      </ThemedText>
+                    </Pressable>
+                  </Animated.View>
+                ) : null}
+              </>
+            ) : null}
           </View>
         </View>
       </Animated.View>

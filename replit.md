@@ -40,6 +40,7 @@ client/
 │   └── DataContext.tsx     # Expenses and categories data
 ├── hooks/                  # Custom React hooks
 ├── lib/
+│   ├── notifications.ts    # Push notification service
 │   ├── query-client.ts     # TanStack Query setup
 │   └── supabase.ts         # Supabase client configuration
 ├── navigation/
@@ -49,6 +50,7 @@ client/
     ├── AddExpenseScreen.tsx
     ├── AuthScreen.tsx
     ├── DashboardScreen.tsx
+    ├── ExpenseMapScreen.tsx  # Map view of location-tagged expenses
     ├── ExpensesScreen.tsx
     ├── InsightsScreen.tsx    # AI-powered spending insights
     └── SettingsScreen.tsx
@@ -68,6 +70,9 @@ server/
 - **AI Insights**: AI-powered spending analysis and personalized budget advice (uses Replit AI Integrations)
 - **Profile**: User profiles with avatar image upload (stored in Supabase Storage)
 - **Settings**: Account management, budget settings, currency preferences, and logout
+- **Budget Alerts**: Push notifications when spending reaches a user-defined threshold (uses expo-notifications)
+- **Location Tracking**: Pinpoint where expenses occurred with GPS coordinates and reverse geocoding (uses expo-location)
+- **Expense Map**: View all location-tagged expenses on an interactive map (uses react-native-maps)
 
 ## Environment Variables
 
