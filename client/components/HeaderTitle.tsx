@@ -2,7 +2,7 @@ import React from "react";
 import { View, StyleSheet, Image } from "react-native";
 
 import { ThemedText } from "@/components/ThemedText";
-import { Spacing } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 
 interface HeaderTitleProps {
   title: string;
@@ -11,12 +11,16 @@ interface HeaderTitleProps {
 export function HeaderTitle({ title }: HeaderTitleProps) {
   return (
     <View style={styles.container}>
-      <Image
-        source={require("../../assets/images/icon.png")}
-        style={styles.icon}
-        resizeMode="contain"
-      />
-      <ThemedText style={styles.title}>{title}</ThemedText>
+      <View style={styles.iconWrapper}>
+        <Image
+          source={require("../../assets/images/icon.png")}
+          style={styles.icon}
+          resizeMode="cover"
+        />
+      </View>
+      <ThemedText type="h4" style={styles.title}>
+        {title}
+      </ThemedText>
     </View>
   );
 }
@@ -27,13 +31,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "flex-start",
   },
-  icon: {
+  iconWrapper: {
     width: 28,
     height: 28,
+    borderRadius: BorderRadius.xs,
+    overflow: "hidden",
     marginRight: Spacing.sm,
   },
+  icon: {
+    width: "100%",
+    height: "100%",
+  },
   title: {
-    fontSize: 17,
-    fontWeight: "600",
+    fontWeight: "700",
   },
 });
