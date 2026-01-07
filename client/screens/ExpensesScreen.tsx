@@ -230,38 +230,62 @@ export default function ExpensesScreen() {
 
   const ListHeader = () => (
     <View style={styles.listHeader}>
-      <View style={[styles.searchContainer, { backgroundColor: theme.backgroundSecondary }]}>
-        <Feather name="search" size={18} color={theme.textSecondary} />
-        <TextInput
-          style={[styles.searchInput, { color: theme.text }]}
-          placeholder="Search expenses..."
-          placeholderTextColor={theme.textSecondary}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-        />
-        {searchQuery !== "" ? (
-          <Pressable onPress={() => setSearchQuery("")} hitSlop={8}>
-            <Feather name="x" size={18} color={theme.textSecondary} />
-          </Pressable>
-        ) : null}
+      <View style={[styles.summaryCard, { backgroundColor: theme.cardBackground }]}>
+        <View style={styles.summaryRow}>
+          <View style={styles.summaryItem}>
+            <ThemedText type="caption" style={{ color: theme.textSecondary }}>
+              Total Expenses
+            </ThemedText>
+            <ThemedText type="h3" style={{ color: theme.text }}>
+              {filteredExpenses.length}
+            </ThemedText>
+          </View>
+          <View style={[styles.summaryDivider, { backgroundColor: theme.border }]} />
+          <View style={styles.summaryItem}>
+            <ThemedText type="caption" style={{ color: theme.textSecondary }}>
+              Total Spent
+            </ThemedText>
+            <ThemedText type="h3" style={{ color: theme.primary }}>
+              {formatCurrency(totalFiltered)}
+            </ThemedText>
+          </View>
+        </View>
       </View>
 
-      <Pressable 
-        onPress={toggleFilters}
-        style={[
-          styles.filterButton, 
-          { 
-            backgroundColor: hasActiveFilters ? theme.primary + "20" : theme.backgroundSecondary,
-            borderColor: hasActiveFilters ? theme.primary : "transparent",
-          }
-        ]}
-      >
-        <Feather 
-          name="filter" 
-          size={18} 
-          color={hasActiveFilters ? theme.primary : theme.textSecondary} 
-        />
-      </Pressable>
+      <View style={styles.searchRow}>
+        <View style={[styles.searchContainer, { backgroundColor: theme.backgroundSecondary }]}>
+          <Feather name="search" size={18} color={theme.textSecondary} />
+          <TextInput
+            style={[styles.searchInput, { color: theme.text }]}
+            placeholder="Search expenses..."
+            placeholderTextColor={theme.textSecondary}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+          {searchQuery !== "" ? (
+            <Pressable onPress={() => setSearchQuery("")} hitSlop={8}>
+              <Feather name="x" size={18} color={theme.textSecondary} />
+            </Pressable>
+          ) : null}
+        </View>
+
+        <Pressable 
+          onPress={toggleFilters}
+          style={[
+            styles.filterButton, 
+            { 
+              backgroundColor: hasActiveFilters ? theme.primary + "20" : theme.backgroundSecondary,
+              borderColor: hasActiveFilters ? theme.primary : "transparent",
+            }
+          ]}
+        >
+          <Feather 
+            name="filter" 
+            size={18} 
+            color={hasActiveFilters ? theme.primary : theme.textSecondary} 
+          />
+        </Pressable>
+      </View>
 
       {showFilters ? (
         <Animated.View 
@@ -374,6 +398,29 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.md,
     marginBottom: Spacing.sm,
   },
+  summaryCard: {
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  summaryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  summaryItem: {
+    flex: 1,
+    alignItems: "center",
+  },
+  summaryDivider: {
+    width: 1,
+    height: 40,
+  },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
   searchContainer: {
     flexDirection: "row",
     alignItems: "center",
@@ -382,7 +429,6 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     gap: Spacing.sm,
     flex: 1,
-    marginRight: Spacing.sm,
   },
   searchInput: {
     flex: 1,
@@ -390,9 +436,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   filterButton: {
-    position: "absolute",
-    right: 0,
-    top: Spacing.md,
     width: 44,
     height: 44,
     borderRadius: BorderRadius.lg,

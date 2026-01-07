@@ -4,6 +4,7 @@ import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import { LinearGradient } from "expo-linear-gradient";
 import { ThemedText } from "@/components/ThemedText";
 import { GlassCard } from "@/components/GlassCard";
 import { useTheme } from "@/hooks/useTheme";
@@ -18,8 +19,8 @@ interface InsightData {
 }
 
 export default function InsightsScreen() {
-  const { theme } = useTheme();
-  const { expenses, settings } = useData();
+  const { theme, isDark } = useTheme();
+  const { expenses, settings, getMonthlyTotal } = useData();
   const tabBarHeight = useBottomTabBarHeight();
   const [insights, setInsights] = useState<InsightData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -34,6 +35,19 @@ export default function InsightsScreen() {
       expenseDate.getFullYear() === currentMonth.getFullYear()
     );
   });
+
+  const monthlyTotal = getMonthlyTotal();
+  const budgetPercentage = Math.min((monthlyTotal / settings.monthlyBudget) * 100, 100);
+  const remainingBudget = Math.max(settings.monthlyBudget - monthlyTotal, 0);
+
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: settings.currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(value);
+  };
 
   const fetchInsights = useCallback(async () => {
     setLoading(true);
@@ -112,6 +126,12 @@ export default function InsightsScreen() {
     }
   };
 
+  const getProgressColor = () => {
+    if (budgetPercentage >= 100) return theme.danger;
+    if (budgetPercentage >= 75) return "#F59E0B";
+    return theme.primary;
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
       <ScrollView
@@ -126,23 +146,95 @@ export default function InsightsScreen() {
         }
       >
         <Animated.View entering={FadeIn.duration(400)}>
-          <GlassCard style={styles.introCard}>
-            <View style={styles.introHeader}>
-              <View
-                style={[
-                  styles.iconContainer,
-                  { backgroundColor: theme.primary + "20" },
-                ]}
-              >
-                <Feather name="zap" size={24} color={theme.primary} />
+          <GlassCard gradient style={styles.heroCard}>
+            <View style={styles.heroHeader}>
+              <ThemedText type="caption" style={{ color: theme.textSecondary }}>
+                {currentMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+              </ThemedText>
+              <View style={[styles.statusBadge, { backgroundColor: getProgressColor() + "20" }]}>
+                <View style={[styles.statusDot, { backgroundColor: getProgressColor() }]} />
+                <ThemedText type="caption" style={{ color: getProgressColor(), fontWeight: "600" }}>
+                  {budgetPercentage >= 100 ? "Over Budget" : budgetPercentage >= 75 ? "Caution" : "On Track"}
+                </ThemedText>
               </View>
-              <View style={styles.introText}>
-                <ThemedText type="h3">AI Budget Insights</ThemedText>
-                <ThemedText
-                  type="caption"
-                  style={{ color: theme.textSecondary }}
-                >
-                  Get personalized advice based on your spending
+            </View>
+
+            <View style={styles.heroStats}>
+              <View style={styles.heroMainStat}>
+                <ThemedText type="caption" style={{ color: theme.textSecondary }}>
+                  Spent
+                </ThemedText>
+                <ThemedText type="h1" style={{ color: theme.text }}>
+                  {formatCurrency(monthlyTotal)}
+                </ThemedText>
+                <ThemedText type="caption" style={{ color: theme.textSecondary }}>
+                  of {formatCurrency(settings.monthlyBudget)} budget
+                </ThemedText>
+              </View>
+            </View>
+
+            <View style={styles.progressContainer}>
+              <View style={[styles.progressTrack, { backgroundColor: theme.border }]}>
+                <Animated.View 
+                  style={[
+                    styles.progressFill, 
+                    { 
+                      width: `${budgetPercentage}%`,
+                      backgroundColor: getProgressColor(),
+                    }
+                  ]} 
+                />
+              </View>
+              <View style={styles.progressLabels}>
+                <ThemedText type="caption" style={{ color: theme.textSecondary }}>
+                  {budgetPercentage.toFixed(0)}% used
+                </ThemedText>
+                <ThemedText type="caption" style={{ color: theme.primary }}>
+                  {formatCurrency(remainingBudget)} left
+                </ThemedText>
+              </View>
+            </View>
+          </GlassCard>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.duration(400).delay(100)}>
+          <View style={styles.metricsGrid}>
+            <GlassCard style={styles.metricCard}>
+              <Feather name="shopping-bag" size={20} color={theme.primary} />
+              <ThemedText type="h3" style={{ marginTop: Spacing.sm }}>
+                {monthExpenses.length}
+              </ThemedText>
+              <ThemedText type="caption" style={{ color: theme.textSecondary }}>
+                Transactions
+              </ThemedText>
+            </GlassCard>
+            <GlassCard style={styles.metricCard}>
+              <Feather name="trending-up" size={20} color="#F59E0B" />
+              <ThemedText type="h3" style={{ marginTop: Spacing.sm }}>
+                {formatCurrency(monthExpenses.length > 0 ? monthlyTotal / monthExpenses.length : 0)}
+              </ThemedText>
+              <ThemedText type="caption" style={{ color: theme.textSecondary }}>
+                Avg Expense
+              </ThemedText>
+            </GlassCard>
+          </View>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.duration(400).delay(200)}>
+          <GlassCard style={styles.aiCard}>
+            <View style={styles.aiHeader}>
+              <LinearGradient
+                colors={[theme.primary, "#3B82F6"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.aiIconContainer}
+              >
+                <Feather name="zap" size={20} color="#FFFFFF" />
+              </LinearGradient>
+              <View style={styles.aiHeaderText}>
+                <ThemedText type="h4">AI Budget Advisor</ThemedText>
+                <ThemedText type="caption" style={{ color: theme.textSecondary }}>
+                  Personalized spending insights
                 </ThemedText>
               </View>
             </View>
@@ -162,9 +254,9 @@ export default function InsightsScreen() {
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
                 <>
-                  <Feather name="refresh-cw" size={18} color="#FFFFFF" />
+                  <Feather name="refresh-cw" size={16} color="#FFFFFF" />
                   <ThemedText type="body" style={styles.buttonText}>
-                    {insights ? "Refresh Insights" : "Generate Insights"}
+                    {insights ? "Refresh Insights" : "Get AI Advice"}
                   </ThemedText>
                 </>
               )}
@@ -173,11 +265,11 @@ export default function InsightsScreen() {
         </Animated.View>
 
         {error ? (
-          <Animated.View entering={FadeInDown.duration(400).delay(100)}>
+          <Animated.View entering={FadeInDown.duration(400).delay(250)}>
             <GlassCard style={styles.errorCard}>
               <View style={styles.errorContent}>
-                <Feather name="alert-circle" size={24} color={theme.danger} />
-                <ThemedText type="body" style={{ color: theme.danger, marginLeft: Spacing.sm }}>
+                <Feather name="alert-circle" size={20} color={theme.danger} />
+                <ThemedText type="body" style={{ color: theme.danger, marginLeft: Spacing.sm, flex: 1 }}>
                   {error}
                 </ThemedText>
               </View>
@@ -187,32 +279,33 @@ export default function InsightsScreen() {
 
         {insights ? (
           <>
-            <Animated.View entering={FadeInDown.duration(400).delay(150)}>
+            <Animated.View entering={FadeInDown.duration(400).delay(300)}>
               <GlassCard style={styles.statusCard}>
                 <View style={styles.statusHeader}>
-                  <Feather
-                    name={getStatusIcon(insights.status) as any}
-                    size={28}
-                    color={getStatusColor(insights.status)}
-                  />
-                  <ThemedText
-                    type="h3"
-                    style={[
-                      styles.statusLabel,
-                      { color: getStatusColor(insights.status) },
-                    ]}
-                  >
-                    {getStatusLabel(insights.status)}
-                  </ThemedText>
+                  <View style={[styles.statusIconContainer, { backgroundColor: getStatusColor(insights.status) + "20" }]}>
+                    <Feather
+                      name={getStatusIcon(insights.status) as any}
+                      size={24}
+                      color={getStatusColor(insights.status)}
+                    />
+                  </View>
+                  <View style={styles.statusContent}>
+                    <ThemedText
+                      type="h4"
+                      style={{ color: getStatusColor(insights.status) }}
+                    >
+                      {getStatusLabel(insights.status)}
+                    </ThemedText>
+                    <ThemedText type="body" style={{ color: theme.text, marginTop: Spacing.xs }}>
+                      {insights.summary}
+                    </ThemedText>
+                  </View>
                 </View>
-                <ThemedText type="body" style={{ color: theme.text }}>
-                  {insights.summary}
-                </ThemedText>
               </GlassCard>
             </Animated.View>
 
-            <Animated.View entering={FadeInDown.duration(400).delay(200)}>
-              <ThemedText type="h3" style={styles.sectionTitle}>
+            <Animated.View entering={FadeInDown.duration(400).delay(350)}>
+              <ThemedText type="h4" style={styles.sectionTitle}>
                 Personalized Tips
               </ThemedText>
               {insights.tips.map((tip, index) => (
@@ -221,11 +314,11 @@ export default function InsightsScreen() {
                     <View
                       style={[
                         styles.tipNumber,
-                        { backgroundColor: theme.primary + "20" },
+                        { backgroundColor: theme.primary + "15" },
                       ]}
                     >
                       <ThemedText
-                        type="caption"
+                        type="small"
                         style={{ color: theme.primary, fontWeight: "700" }}
                       >
                         {index + 1}
@@ -240,19 +333,19 @@ export default function InsightsScreen() {
             </Animated.View>
           </>
         ) : !loading ? (
-          <Animated.View entering={FadeInDown.duration(400).delay(100)}>
+          <Animated.View entering={FadeInDown.duration(400).delay(300)}>
             <GlassCard style={styles.emptyCard}>
-              <Feather
-                name="bar-chart-2"
-                size={48}
-                color={theme.textSecondary}
-              />
+              <View style={[styles.emptyIcon, { backgroundColor: theme.primary + "15" }]}>
+                <Feather name="cpu" size={32} color={theme.primary} />
+              </View>
+              <ThemedText type="h4" style={{ marginTop: Spacing.md }}>
+                Ready to Analyze
+              </ThemedText>
               <ThemedText
                 type="body"
                 style={[styles.emptyText, { color: theme.textSecondary }]}
               >
-                Tap the button above to get AI-powered insights about your
-                spending habits
+                Tap "Get AI Advice" to receive personalized insights about your spending habits
               </ThemedText>
             </GlassCard>
           </Animated.View>
@@ -273,25 +366,79 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     gap: Spacing.md,
   },
-  introCard: {
+  heroCard: {
     padding: Spacing.lg,
-    gap: Spacing.lg,
   },
-  introHeader: {
+  heroHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.md,
+  },
+  statusBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.full,
+    gap: 6,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  heroStats: {
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+  },
+  heroMainStat: {
+    alignItems: "center",
+  },
+  progressContainer: {
+    marginTop: Spacing.lg,
+  },
+  progressTrack: {
+    height: 8,
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 4,
+  },
+  progressLabels: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: Spacing.sm,
+  },
+  metricsGrid: {
+    flexDirection: "row",
+    gap: Spacing.md,
+  },
+  metricCard: {
+    flex: 1,
+    padding: Spacing.md,
+    alignItems: "center",
+  },
+  aiCard: {
+    padding: Spacing.lg,
+  },
+  aiHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.md,
+    marginBottom: Spacing.lg,
   },
-  iconContainer: {
-    width: 48,
-    height: 48,
+  aiIconContainer: {
+    width: 44,
+    height: 44,
     borderRadius: BorderRadius.md,
     justifyContent: "center",
     alignItems: "center",
   },
-  introText: {
+  aiHeaderText: {
     flex: 1,
-    gap: Spacing.xs,
   },
   generateButton: {
     flexDirection: "row",
@@ -308,7 +455,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   errorCard: {
-    padding: Spacing.lg,
+    padding: Spacing.md,
   },
   errorContent: {
     flexDirection: "row",
@@ -316,15 +463,21 @@ const styles = StyleSheet.create({
   },
   statusCard: {
     padding: Spacing.lg,
-    gap: Spacing.md,
   },
   statusHeader: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
+    alignItems: "flex-start",
+    gap: Spacing.md,
   },
-  statusLabel: {
-    fontWeight: "700",
+  statusIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: BorderRadius.md,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  statusContent: {
+    flex: 1,
   },
   sectionTitle: {
     marginTop: Spacing.md,
@@ -353,10 +506,17 @@ const styles = StyleSheet.create({
   emptyCard: {
     padding: Spacing.xl,
     alignItems: "center",
-    gap: Spacing.md,
+  },
+  emptyIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    justifyContent: "center",
+    alignItems: "center",
   },
   emptyText: {
     textAlign: "center",
     lineHeight: 22,
+    marginTop: Spacing.sm,
   },
 });

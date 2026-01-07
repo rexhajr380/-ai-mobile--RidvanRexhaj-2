@@ -62,43 +62,44 @@ CREATE TRIGGER on_auth_user_created
 -- Name: profile-images, Public: true (allows public URL access to images)
 
 -- Storage policies (run in SQL Editor after creating bucket)
--- Note: You may need to create the bucket first in the Supabase Dashboard
+-- IMPORTANT: Create the bucket first in Supabase Dashboard -> Storage -> New bucket
+-- Then run these policies:
+
+-- Drop existing storage policies if they exist
+DROP POLICY IF EXISTS "Users can upload their own profile images" ON storage.objects;
+DROP POLICY IF EXISTS "Users can update their own profile images" ON storage.objects;
+DROP POLICY IF EXISTS "Users can delete their own profile images" ON storage.objects;
+DROP POLICY IF EXISTS "Users can view their own profile images" ON storage.objects;
+DROP POLICY IF EXISTS "Public can view profile images" ON storage.objects;
 
 -- Allow users to upload their own profile images
--- INSERT policy for storage.objects
--- CREATE POLICY "Users can upload their own profile images"
--- ON storage.objects FOR INSERT
--- WITH CHECK (
---   bucket_id = 'profile-images' AND
---   (storage.foldername(name))[1] = auth.uid()::text
--- );
+CREATE POLICY "Users can upload their own profile images"
+ON storage.objects FOR INSERT TO authenticated
+WITH CHECK (
+  bucket_id = 'profile-images' AND
+  (storage.foldername(name))[1] = auth.uid()::text
+);
 
 -- Allow users to update their own profile images
--- UPDATE policy for storage.objects
--- CREATE POLICY "Users can update their own profile images"
--- ON storage.objects FOR UPDATE
--- USING (
---   bucket_id = 'profile-images' AND
---   (storage.foldername(name))[1] = auth.uid()::text
--- );
+CREATE POLICY "Users can update their own profile images"
+ON storage.objects FOR UPDATE TO authenticated
+USING (
+  bucket_id = 'profile-images' AND
+  (storage.foldername(name))[1] = auth.uid()::text
+);
 
 -- Allow users to delete their own profile images
--- DELETE policy for storage.objects
--- CREATE POLICY "Users can delete their own profile images"
--- ON storage.objects FOR DELETE
--- USING (
---   bucket_id = 'profile-images' AND
---   (storage.foldername(name))[1] = auth.uid()::text
--- );
+CREATE POLICY "Users can delete their own profile images"
+ON storage.objects FOR DELETE TO authenticated
+USING (
+  bucket_id = 'profile-images' AND
+  (storage.foldername(name))[1] = auth.uid()::text
+);
 
--- Allow users to view their own profile images
--- SELECT policy for storage.objects
--- CREATE POLICY "Users can view their own profile images"
--- ON storage.objects FOR SELECT
--- USING (
---   bucket_id = 'profile-images' AND
---   (storage.foldername(name))[1] = auth.uid()::text
--- );
+-- Allow public access to view all profile images (since bucket is public)
+CREATE POLICY "Public can view profile images"
+ON storage.objects FOR SELECT TO public
+USING (bucket_id = 'profile-images');
 
 -- Categories table
 CREATE TABLE IF NOT EXISTS categories (
