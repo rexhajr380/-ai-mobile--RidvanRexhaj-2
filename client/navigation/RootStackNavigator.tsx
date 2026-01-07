@@ -1,13 +1,14 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import MainTabNavigator from "@/navigation/MainTabNavigator";
 import AuthScreen from "@/screens/AuthScreen";
 import AddExpenseScreen from "@/screens/AddExpenseScreen";
-import ExpenseMapScreen from "@/screens/ExpenseMapScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { useAuth } from "@/context/AuthContext";
-import { View, ActivityIndicator, StyleSheet } from "react-native";
+import { View, ActivityIndicator, StyleSheet, Platform } from "react-native";
 import { useTheme } from "@/hooks/useTheme";
+
+const ExpenseMapScreen = Platform.OS !== "web" ? lazy(() => import("@/screens/ExpenseMapScreen")) : () => null;
 
 export type RootStackParamList = {
   Auth: undefined;
@@ -54,14 +55,16 @@ export default function RootStackNavigator() {
               headerTransparent: false,
             }}
           />
-          <Stack.Screen
-            name="ExpenseMap"
-            component={ExpenseMapScreen}
-            options={{
-              headerTitle: "Expense Locations",
-              headerTransparent: false,
-            }}
-          />
+          {Platform.OS !== "web" ? (
+            <Stack.Screen
+              name="ExpenseMap"
+              component={ExpenseMapScreen}
+              options={{
+                headerTitle: "Expense Locations",
+                headerTransparent: false,
+              }}
+            />
+          ) : null}
         </>
       ) : (
         <Stack.Screen
