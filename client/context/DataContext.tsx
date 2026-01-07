@@ -49,7 +49,15 @@ interface DataContextType {
   getWeeklyComparison: () => { current: number; previous: number; percentageChange: number };
 }
 
-const defaultCategories = ["food", "transport", "entertainment", "shopping", "bills", "health", "other"];
+const defaultCategoryNames = ["food", "transport", "entertainment", "shopping", "bills", "health", "other"];
+
+const localDefaultCategories: Category[] = defaultCategoryNames.map((name, index) => ({
+  id: `local-${name}`,
+  name,
+  user_id: "local",
+  is_default: true,
+  created_at: new Date().toISOString(),
+}));
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
 
@@ -62,7 +70,7 @@ const defaultSettings: UserSettings = {
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [categories, setCategories] = useState<Category[]>(localDefaultCategories);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState<UserSettings>(defaultSettings);
@@ -94,7 +102,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   const fetchCategories = useCallback(async () => {
-    if (!user) return;
+    if (!user) {
+      setCategories(localDefaultCategories);
+      return;
+    }
     
     setLoading(true);
     setError(null);
@@ -110,7 +121,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (fetchError) throw fetchError;
       
       if (!data || data.length === 0) {
-        const defaultCategoryData = defaultCategories.map((name) => ({
+        const defaultCategoryData = defaultCategoryNames.map((name: string) => ({
           name,
           user_id: user.id,
           is_default: true,
@@ -122,12 +133,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           .select();
         
         if (insertError) throw insertError;
-        setCategories(insertedData || []);
+        setCategories(insertedData || localDefaultCategories);
       } else {
         setCategories(data);
       }
     } catch (err: any) {
       setError(err.message);
+      setCategories((prev) => prev.length > 0 ? prev : localDefaultCategories);
     } finally {
       setLoading(false);
     }
@@ -358,7 +370,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       fetchCategories();
     } else {
       setExpenses([]);
-      setCategories([]);
+      setCategories(localDefaultCategories);
     }
   }, [user, fetchExpenses, fetchCategories]);
 
