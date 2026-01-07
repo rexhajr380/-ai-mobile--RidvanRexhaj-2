@@ -1,10 +1,9 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { Platform } from "react-native";
 import { File } from "expo-file-system/next";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 import { getApiUrl } from "@/lib/query-client";
-import { notificationService } from "@/services/NotificationService";
 
 export interface Category {
   id: string;
@@ -24,9 +23,6 @@ export interface Expense {
   created_at: string;
   is_recurring?: boolean;
   recurring_interval?: "daily" | "weekly" | "monthly" | "yearly";
-  latitude?: number;
-  longitude?: number;
-  location_name?: string;
 }
 
 export interface UserSettings {
@@ -346,61 +342,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (!user) return { error: new Error("Not authenticated") };
     
     try {
-      const currentMonthlyTotal = getMonthlyTotal();
-      const budget = settings.monthlyBudget;
-      
-      const insertData: Record<string, any> = {
-        amount: expense.amount,
-        category: expense.category,
-        note: expense.note,
-        date: expense.date,
-        user_id: user.id,
-      };
-      
-      if (typeof expense.latitude === "number" && typeof expense.longitude === "number") {
-        insertData.latitude = expense.latitude;
-        insertData.longitude = expense.longitude;
-        if (expense.location_name) {
-          insertData.location_name = expense.location_name;
-        }
-      }
-      
       const { error: insertError } = await supabase
         .from("expenses")
-        .insert(insertData);
+        .insert({
+          ...expense,
+          user_id: user.id,
+        });
       
       if (insertError) throw insertError;
       await fetchExpenses();
-      
-      const newMonthlyTotal = currentMonthlyTotal + expense.amount;
-      const percentage = (newMonthlyTotal / budget) * 100;
-      
-      if (newMonthlyTotal > budget) {
-        notificationService.sendBudgetExceededNotification(
-          newMonthlyTotal,
-          budget,
-          settings.currency
-        );
-      } else if (percentage >= 80 && percentage < 100) {
-        const prevPercentage = (currentMonthlyTotal / budget) * 100;
-        if (prevPercentage < 80) {
-          notificationService.sendBudgetWarningNotification(
-            newMonthlyTotal,
-            budget,
-            settings.currency,
-            percentage
-          );
-        }
-      }
-      
-      if (expense.amount >= budget * 0.1) {
-        notificationService.sendLargeExpenseNotification(
-          expense.amount,
-          expense.category,
-          settings.currency
-        );
-      }
-      
       return { error: null };
     } catch (err: any) {
       return { error: new Error(err.message) };
@@ -618,7 +568,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       fetchExpenses();
       fetchCategories();
       fetchProfile();
-      notificationService.initialize();
     } else {
       setExpenses([]);
       setCategories(localDefaultCategories);

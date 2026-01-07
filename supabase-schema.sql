@@ -119,25 +119,8 @@ CREATE TABLE IF NOT EXISTS expenses (
   note TEXT,
   date DATE NOT NULL DEFAULT CURRENT_DATE,
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  latitude DECIMAL(10, 8),
-  longitude DECIMAL(11, 8),
-  location_name TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
-
--- Add location columns if they don't exist (for existing tables)
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'expenses' AND column_name = 'latitude') THEN
-    ALTER TABLE expenses ADD COLUMN latitude DECIMAL(10, 8);
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'expenses' AND column_name = 'longitude') THEN
-    ALTER TABLE expenses ADD COLUMN longitude DECIMAL(11, 8);
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'expenses' AND column_name = 'location_name') THEN
-    ALTER TABLE expenses ADD COLUMN location_name TEXT;
-  END IF;
-END $$;
 
 -- Create indexes for better query performance
 CREATE INDEX IF NOT EXISTS idx_expenses_user_id ON expenses(user_id);
