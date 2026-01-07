@@ -192,15 +192,28 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
       
       console.log("Uploading to Supabase Storage...");
+      
+      const { data: existingFiles } = await supabase.storage
+        .from("profile-images")
+        .list(user.id);
+      
+      if (existingFiles && existingFiles.length > 0) {
+        const filesToDelete = existingFiles.map(f => `${user.id}/${f.name}`);
+        await supabase.storage.from("profile-images").remove(filesToDelete);
+      }
+      
       const { error: uploadError } = await supabase.storage
         .from("profile-images")
         .upload(fileName, uploadData, {
           contentType: "image/jpeg",
-          upsert: true,
+          cacheControl: "3600",
         });
       
       if (uploadError) {
         console.error("Storage upload error:", uploadError);
+        if (uploadError.message?.includes("row-level security")) {
+          throw new Error("Storage permissions not configured. Please run the SQL schema in your Supabase SQL Editor to enable profile image uploads.");
+        }
         throw uploadError;
       }
       
