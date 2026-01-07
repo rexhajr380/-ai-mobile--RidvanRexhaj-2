@@ -56,7 +56,7 @@ export default function CategoriesScreen() {
         { text: "Cancel", style: "cancel" },
         {
           text: "Save",
-          onPress: async (newName) => {
+          onPress: async (newName: string | undefined) => {
             if (!newName?.trim()) return;
             
             const exists = categories.some(

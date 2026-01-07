@@ -209,7 +209,7 @@ export default function AddExpenseScreen() {
                 { text: "Cancel", style: "cancel" },
                 {
                   text: "Set",
-                  onPress: (newDate) => {
+                  onPress: (newDate: string | undefined) => {
                     if (newDate && /^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
                       setDate(newDate);
                     }

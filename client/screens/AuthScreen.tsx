@@ -13,7 +13,7 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 export default function AuthScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, isConfigured } = useAuth();
 
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState("");
@@ -111,6 +111,14 @@ export default function AuthScreen() {
           {isSignUp ? "Create Account" : "Welcome Back"}
         </ThemedText>
 
+        {!isConfigured ? (
+          <View style={[styles.warningBanner, { backgroundColor: theme.warning + "20", borderColor: theme.warning }]}>
+            <ThemedText type="small" style={{ color: theme.warning, textAlign: "center" }}>
+              Supabase is not configured. Please add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY environment variables.
+            </ThemedText>
+          </View>
+        ) : null}
+
         <Input
           label="Email"
           placeholder="Enter your email"
@@ -205,5 +213,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     marginTop: Spacing.xl,
+  },
+  warningBanner: {
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    marginBottom: Spacing.lg,
   },
 });
