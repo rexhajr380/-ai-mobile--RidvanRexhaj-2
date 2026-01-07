@@ -5,7 +5,7 @@ import { BlurView } from "expo-blur";
 import { Platform, StyleSheet } from "react-native";
 import DashboardScreen from "@/screens/DashboardScreen";
 import ExpensesScreen from "@/screens/ExpensesScreen";
-import CategoriesScreen from "@/screens/CategoriesScreen";
+import InsightsScreen from "@/screens/InsightsScreen";
 import SettingsScreen from "@/screens/SettingsScreen";
 import { useTheme } from "@/hooks/useTheme";
 import { HeaderTitle } from "@/components/HeaderTitle";
@@ -13,7 +13,7 @@ import { HeaderTitle } from "@/components/HeaderTitle";
 export type MainTabParamList = {
   DashboardTab: undefined;
   ExpensesTab: undefined;
-  CategoriesTab: undefined;
+  InsightsTab: undefined;
   SettingsTab: undefined;
 };
 
@@ -76,14 +76,14 @@ export default function MainTabNavigator() {
         }}
       />
       <Tab.Screen
-        name="CategoriesTab"
-        component={CategoriesScreen}
+        name="InsightsTab"
+        component={InsightsScreen}
         options={{
-          title: "Categories",
-          headerTitle: "Categories",
+          title: "Insights",
+          headerTitle: "AI Insights",
           headerTransparent: false,
           tabBarIcon: ({ color, size }) => (
-            <Feather name="tag" size={size} color={color} />
+            <Feather name="zap" size={size} color={color} />
           ),
         }}
       />
