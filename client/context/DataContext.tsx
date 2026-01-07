@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { Platform } from "react-native";
-import * as FileSystem from "expo-file-system";
-import { decode } from "base64-arraybuffer";
+import { File } from "expo-file-system/next";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 
@@ -185,12 +184,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const response = await fetch(uri);
         uploadData = await response.blob();
       } else {
-        console.log("Native platform: reading file as base64");
-        const base64 = await FileSystem.readAsStringAsync(uri, {
-          encoding: "base64",
-        });
-        console.log("Base64 length:", base64.length);
-        uploadData = decode(base64);
+        console.log("Native platform: reading file using new File API");
+        const file = new File(uri);
+        const bytes = await file.bytes();
+        console.log("File bytes length:", bytes.length);
+        uploadData = bytes.buffer;
       }
       
       console.log("Uploading to Supabase Storage...");
