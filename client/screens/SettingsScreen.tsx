@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { View, StyleSheet, ScrollView, Alert, Pressable, Switch, TextInput, ActivityIndicator, Platform } from "react-native";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
@@ -13,6 +15,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useData } from "@/context/DataContext";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { requestNotificationPermission, checkNotificationPermission } from "@/lib/notifications";
+import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 interface SettingsItemProps {
   icon: string;
@@ -98,8 +101,9 @@ const currencies = [
 export default function SettingsScreen() {
   const { theme, isDark, toggleTheme } = useTheme();
   const { user, signOut } = useAuth();
-  const { settings, updateSettings, expenses, profile, profileLoading, uploadAvatar } = useData();
+  const { settings, updateSettings, expenses, recurringExpenses, profile, profileLoading, uploadAvatar } = useData();
   const tabBarHeight = useBottomTabBarHeight();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [showBudgetInput, setShowBudgetInput] = useState(false);
   const [budgetValue, setBudgetValue] = useState(settings.monthlyBudget.toString());
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -422,6 +426,13 @@ export default function SettingsScreen() {
               title="Currency"
               subtitle={`${currentCurrency.symbol} ${currentCurrency.name}`}
               onPress={handleCurrencyChange}
+            />
+            <View style={[styles.separator, { backgroundColor: theme.border }]} />
+            <SettingsItem
+              icon="repeat"
+              title="Recurring Expenses"
+              subtitle={`${recurringExpenses.filter(e => e.is_active).length} active`}
+              onPress={() => navigation.navigate("RecurringExpenses")}
             />
           </View>
         </View>

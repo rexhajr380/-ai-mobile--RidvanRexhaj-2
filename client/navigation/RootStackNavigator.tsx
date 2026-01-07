@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import MainTabNavigator from "@/navigation/MainTabNavigator";
 import AuthScreen from "@/screens/AuthScreen";
 import AddExpenseScreen from "@/screens/AddExpenseScreen";
+import RecurringExpensesScreen from "@/screens/RecurringExpensesScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { useAuth } from "@/context/AuthContext";
 import { View, ActivityIndicator, StyleSheet, Platform } from "react-native";
@@ -15,6 +16,7 @@ export type RootStackParamList = {
   Main: undefined;
   AddExpense: { expenseId?: string } | undefined;
   ExpenseMap: undefined;
+  RecurringExpenses: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -52,6 +54,14 @@ export default function RootStackNavigator() {
             options={{
               presentation: "modal",
               headerTitle: "Add Expense",
+              headerTransparent: false,
+            }}
+          />
+          <Stack.Screen
+            name="RecurringExpenses"
+            component={RecurringExpensesScreen}
+            options={{
+              headerTitle: "Recurring Expenses",
               headerTransparent: false,
             }}
           />

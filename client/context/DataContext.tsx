@@ -29,6 +29,18 @@ export interface Expense {
   location_name?: string;
 }
 
+export interface RecurringExpense {
+  id: string;
+  amount: number;
+  category: string;
+  note?: string;
+  frequency: "daily" | "weekly" | "monthly" | "yearly";
+  next_date: string;
+  user_id: string;
+  is_active: boolean;
+  created_at: string;
+}
+
 export interface UserSettings {
   monthlyBudget: number;
   currency: string;
@@ -51,6 +63,7 @@ export interface UserProfile {
 interface DataContextType {
   expenses: Expense[];
   categories: Category[];
+  recurringExpenses: RecurringExpense[];
   loading: boolean;
   error: string | null;
   settings: UserSettings;
@@ -59,12 +72,17 @@ interface DataContextType {
   fetchExpenses: () => Promise<void>;
   fetchCategories: () => Promise<void>;
   fetchProfile: () => Promise<void>;
+  fetchRecurringExpenses: () => Promise<void>;
   addExpense: (expense: Omit<Expense, "id" | "user_id" | "created_at">) => Promise<{ error: Error | null }>;
   updateExpense: (id: string, expense: Partial<Expense>) => Promise<{ error: Error | null }>;
   deleteExpense: (id: string) => Promise<{ error: Error | null }>;
   addCategory: (name: string) => Promise<{ error: Error | null }>;
   updateCategory: (id: string, name: string) => Promise<{ error: Error | null }>;
   deleteCategory: (id: string) => Promise<{ error: Error | null }>;
+  addRecurringExpense: (expense: Omit<RecurringExpense, "id" | "user_id" | "created_at">) => Promise<{ error: Error | null }>;
+  updateRecurringExpense: (id: string, expense: Partial<RecurringExpense>) => Promise<{ error: Error | null }>;
+  deleteRecurringExpense: (id: string) => Promise<{ error: Error | null }>;
+  processRecurringExpenses: () => Promise<void>;
   updateSettings: (settings: Partial<UserSettings>) => Promise<void>;
   updateProfile: (data: { display_name?: string }) => Promise<{ error: Error | null }>;
   uploadAvatar: (uri: string) => Promise<{ error: Error | null; url?: string }>;
@@ -98,6 +116,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [categories, setCategories] = useState<Category[]>(localDefaultCategories);
+  const [recurringExpenses, setRecurringExpenses] = useState<RecurringExpense[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState<UserSettings>(defaultSettings);
@@ -498,6 +517,136 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const fetchRecurringExpenses = useCallback(async () => {
+    if (!user) return;
+    
+    try {
+      const { data, error: fetchError } = await supabase
+        .from("recurring_expenses")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("next_date", { ascending: true });
+      
+      if (fetchError) throw fetchError;
+      setRecurringExpenses(data || []);
+    } catch (err: any) {
+      console.error("Error fetching recurring expenses:", err.message);
+    }
+  }, [user]);
+
+  const addRecurringExpense = async (expense: Omit<RecurringExpense, "id" | "user_id" | "created_at">) => {
+    if (!user) return { error: new Error("Not authenticated") };
+    
+    try {
+      const { error: insertError } = await supabase
+        .from("recurring_expenses")
+        .insert({
+          ...expense,
+          user_id: user.id,
+        });
+      
+      if (insertError) throw insertError;
+      await fetchRecurringExpenses();
+      return { error: null };
+    } catch (err: any) {
+      return { error: new Error(err.message) };
+    }
+  };
+
+  const updateRecurringExpense = async (id: string, expense: Partial<RecurringExpense>) => {
+    if (!user) return { error: new Error("Not authenticated") };
+    
+    try {
+      const { error: updateError } = await supabase
+        .from("recurring_expenses")
+        .update(expense)
+        .eq("id", id)
+        .eq("user_id", user.id);
+      
+      if (updateError) throw updateError;
+      await fetchRecurringExpenses();
+      return { error: null };
+    } catch (err: any) {
+      return { error: new Error(err.message) };
+    }
+  };
+
+  const deleteRecurringExpense = async (id: string) => {
+    if (!user) return { error: new Error("Not authenticated") };
+    
+    try {
+      const { error: deleteError } = await supabase
+        .from("recurring_expenses")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", user.id);
+      
+      if (deleteError) throw deleteError;
+      await fetchRecurringExpenses();
+      return { error: null };
+    } catch (err: any) {
+      return { error: new Error(err.message) };
+    }
+  };
+
+  const getNextDate = (currentDate: string, frequency: string): string => {
+    const date = new Date(currentDate);
+    switch (frequency) {
+      case "daily":
+        date.setDate(date.getDate() + 1);
+        break;
+      case "weekly":
+        date.setDate(date.getDate() + 7);
+        break;
+      case "monthly":
+        date.setMonth(date.getMonth() + 1);
+        break;
+      case "yearly":
+        date.setFullYear(date.getFullYear() + 1);
+        break;
+    }
+    return date.toISOString().split("T")[0];
+  };
+
+  const processRecurringExpenses = useCallback(async () => {
+    if (!user) return;
+    
+    const today = new Date().toISOString().split("T")[0];
+    const dueExpenses = recurringExpenses.filter(
+      (re) => re.is_active && re.next_date <= today
+    );
+    
+    for (const recurring of dueExpenses) {
+      try {
+        const { error: insertError } = await supabase
+          .from("expenses")
+          .insert({
+            amount: recurring.amount,
+            category: recurring.category,
+            note: recurring.note ? `[Recurring] ${recurring.note}` : "[Recurring]",
+            date: recurring.next_date,
+            user_id: user.id,
+          });
+        
+        if (insertError) throw insertError;
+        
+        const nextDate = getNextDate(recurring.next_date, recurring.frequency);
+        await supabase
+          .from("recurring_expenses")
+          .update({ next_date: nextDate })
+          .eq("id", recurring.id)
+          .eq("user_id", user.id);
+      } catch (err: any) {
+        console.error("Error processing recurring expense:", err.message);
+      }
+    }
+    
+    if (dueExpenses.length > 0) {
+      await fetchExpenses();
+      await fetchRecurringExpenses();
+    }
+  }, [user, recurringExpenses, fetchExpenses]);
+
   const getMonthlyTotal = (date: Date = new Date()) => {
     const year = date.getFullYear();
     const month = date.getMonth();
@@ -609,18 +758,36 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       fetchExpenses();
       fetchCategories();
       fetchProfile();
+      fetchRecurringExpenses();
     } else {
       setExpenses([]);
       setCategories(localDefaultCategories);
+      setRecurringExpenses([]);
       setProfile(null);
     }
-  }, [user, fetchExpenses, fetchCategories, fetchProfile]);
+  }, [user, fetchExpenses, fetchCategories, fetchProfile, fetchRecurringExpenses]);
+
+  const hasProcessedRef = useRef(false);
+
+  useEffect(() => {
+    if (user && recurringExpenses.length > 0 && !hasProcessedRef.current) {
+      hasProcessedRef.current = true;
+      processRecurringExpenses();
+    }
+  }, [user, recurringExpenses, processRecurringExpenses]);
+
+  useEffect(() => {
+    if (!user) {
+      hasProcessedRef.current = false;
+    }
+  }, [user]);
 
   return (
     <DataContext.Provider
       value={{
         expenses,
         categories,
+        recurringExpenses,
         loading,
         error,
         settings,
@@ -629,12 +796,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         fetchExpenses,
         fetchCategories,
         fetchProfile,
+        fetchRecurringExpenses,
         addExpense,
         updateExpense,
         deleteExpense,
         addCategory,
         updateCategory,
         deleteCategory,
+        addRecurringExpense,
+        updateRecurringExpense,
+        deleteRecurringExpense,
+        processRecurringExpenses,
         updateSettings,
         updateProfile,
         uploadAvatar,
